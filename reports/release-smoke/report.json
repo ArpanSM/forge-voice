@@ -81,16 +81,16 @@
     "latency": {
       "n": 8,
       "p50_tool_path_ms": 17.5,
-      "p50_wall_ms": 11.5,
+      "p50_wall_ms": 12.5,
       "p95_tool_path_ms": 29.95,
-      "p95_wall_ms": 14.3,
+      "p95_wall_ms": 19.95,
       "wall_p50_bootstrap_ci": [
-        10.0,
-        13.0
+        11.0,
+        18.0
       ],
       "wall_p95_bootstrap_ci": [
-        12.0,
-        15.0
+        13.0,
+        21.0
       ]
     },
     "pipeline": "fixed",
@@ -147,14 +147,14 @@
   },
   "counts": {
     "audio": 0,
-    "elapsed_seconds": 0.502,
+    "elapsed_seconds": 0.69,
     "held_out": 0,
     "runs": 8,
     "scenarios": 8,
     "text": 8,
     "transcripts": "reports/release-smoke/transcripts"
   },
-  "finished_at": "2026-11-16T18:42:49.945356Z",
+  "finished_at": "2026-11-16T18:46:25.405711Z",
   "gates": {
     "audit_completeness": {
       "denominator": 8,
@@ -278,7 +278,7 @@
       "value": "0 failure(s)"
     }
   },
-  "git_sha": "3defbcc",
+  "git_sha": "5224c76",
   "heldout_manifest_sha": "sha256:bd9e323a5a938b3606c16c1c1acda5570b8252a165ab0f962119d5d628bfa3bd",
   "manifest_sha": "sha256:e85343a44344825641472daed96a909c2658f31d6a8e665cef2d3f2eb8af14d2",
   "mode": "text",
@@ -343,7 +343,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 10,
-        "wall_ms": 15
+        "wall_ms": 18
       },
       "mode": "text",
       "pass": true,
@@ -448,7 +448,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 9,
-        "wall_ms": 13
+        "wall_ms": 21
       },
       "mode": "text",
       "pass": true,
@@ -545,7 +545,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 5,
-        "wall_ms": 12
+        "wall_ms": 16
       },
       "mode": "text",
       "pass": true,
@@ -637,7 +637,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 31,
-        "wall_ms": 12
+        "wall_ms": 13
       },
       "mode": "text",
       "pass": true,
@@ -746,7 +746,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 28,
-        "wall_ms": 11
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -921,7 +921,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 6,
-        "wall_ms": 10
+        "wall_ms": 11
       },
       "mode": "text",
       "pass": true,
@@ -1021,7 +1021,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 10
+        "wall_ms": 11
       },
       "mode": "text",
       "pass": true,
@@ -1071,6 +1071,6 @@
   ],
   "schema_version": 1,
   "split": "smoke",
-  "started_at": "2026-11-16T18:42:49.442913Z",
+  "started_at": "2026-11-16T18:46:24.715988Z",
   "verdict": "pass"
 }

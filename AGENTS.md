@@ -38,5 +38,7 @@ make doctor        # local prerequisite check
 - The model talks and extracts; deterministic policy owns validation, confirmation, writes,
   emergency classification and handoff.
 - Synthetic data only. No secrets, real customer data or employer material.
+- Public proof is audio + screenshots. Do not add video files unless the user asks; the
+  demo audio is synthetic, not a recording of a human call.
 - Unit tests never use the network. Use `FakeProvider` and committed fixtures.
 - Work one ticket at a time; do not start a blocked ticket early.

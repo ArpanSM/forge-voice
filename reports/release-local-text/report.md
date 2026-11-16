@@ -9,7 +9,7 @@ This file is generated from `report.json`; do not hand-edit it.
 - **Split:** release
 - **Verdict:** **PASS**
 - **Task completion:** 40/40 (100.00%, 95% Wilson 91.24–100.0%)
-- **Git SHA:** `3defbcc`
+- **Git SHA:** `5224c76`
 - **Manifest SHA:** `sha256:e85343a44344825641472daed96a909c2658f31d6a8e665cef2d3f2eb8af14d2`
 - **Held-out manifest SHA:** `sha256:bd9e323a5a938b3606c16c1c1acda5570b8252a165ab0f962119d5d628bfa3bd`
 
@@ -140,7 +140,7 @@ Latency is demo evidence, not a production SLA. The measured profile uses free/l
 | Metric | Value |
 |---|---|
 | p50 wall | 11.0 ms |
-| p95 wall | 13.1 ms |
+| p95 wall | 15.05 ms |
 | p50 tool path | 12.0 ms |
 | p95 tool path | 31.0 ms |
 | n | 40 |

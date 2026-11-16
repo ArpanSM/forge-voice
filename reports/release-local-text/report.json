@@ -83,14 +83,14 @@
       "p50_tool_path_ms": 12.0,
       "p50_wall_ms": 11.0,
       "p95_tool_path_ms": 31.0,
-      "p95_wall_ms": 13.1,
+      "p95_wall_ms": 15.05,
       "wall_p50_bootstrap_ci": [
         10.0,
-        11.0
+        12.0
       ],
       "wall_p95_bootstrap_ci": [
-        13.0,
-        18.0
+        12.05,
+        20.0
       ]
     },
     "pipeline": "fixed",
@@ -148,14 +148,14 @@
   },
   "counts": {
     "audio": 0,
-    "elapsed_seconds": 131.291,
+    "elapsed_seconds": 133.28,
     "held_out": 8,
     "runs": 70,
     "scenarios": 40,
     "text": 70,
     "transcripts": "reports/release-local-text/transcripts"
   },
-  "finished_at": "2026-11-16T17:38:37.927247Z",
+  "finished_at": "2026-11-16T18:45:55.714924Z",
   "gates": {
     "audit_completeness": {
       "denominator": 70,
@@ -279,7 +279,7 @@
       "value": "0 failure(s)"
     }
   },
-  "git_sha": "3defbcc",
+  "git_sha": "5224c76",
   "heldout_manifest_sha": "sha256:bd9e323a5a938b3606c16c1c1acda5570b8252a165ab0f962119d5d628bfa3bd",
   "manifest_sha": "sha256:e85343a44344825641472daed96a909c2658f31d6a8e665cef2d3f2eb8af14d2",
   "mode": "text",
@@ -387,7 +387,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 10,
-        "wall_ms": 15
+        "wall_ms": 16
       },
       "mode": "text",
       "pass": true,
@@ -492,7 +492,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 10,
-        "wall_ms": 11
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -597,7 +597,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 10,
-        "wall_ms": 12
+        "wall_ms": 19
       },
       "mode": "text",
       "pass": true,
@@ -702,7 +702,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 10,
-        "wall_ms": 13
+        "wall_ms": 14
       },
       "mode": "text",
       "pass": true,
@@ -915,7 +915,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 10,
-        "wall_ms": 13
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -1126,7 +1126,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 9,
-        "wall_ms": 13
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -1519,7 +1519,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 27,
-        "wall_ms": 10
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -1611,7 +1611,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 9,
-        "wall_ms": 18
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -1807,7 +1807,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 5,
-        "wall_ms": 11
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -2080,7 +2080,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 5,
-        "wall_ms": 12
+        "wall_ms": 13
       },
       "mode": "text",
       "pass": true,
@@ -2255,7 +2255,7 @@
       "held_out": true,
       "latency": {
         "tool_path_ms": 5,
-        "wall_ms": 11
+        "wall_ms": 14
       },
       "mode": "text",
       "pass": true,
@@ -2347,7 +2347,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 31,
-        "wall_ms": 11
+        "wall_ms": 13
       },
       "mode": "text",
       "pass": true,
@@ -2557,7 +2557,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 31,
-        "wall_ms": 11
+        "wall_ms": 15
       },
       "mode": "text",
       "pass": true,
@@ -2662,7 +2662,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 31,
-        "wall_ms": 11
+        "wall_ms": 18
       },
       "mode": "text",
       "pass": true,
@@ -2767,7 +2767,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 31,
-        "wall_ms": 11
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -2869,7 +2869,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 9
+        "wall_ms": 10
       },
       "mode": "text",
       "pass": true,
@@ -3056,7 +3056,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 28,
-        "wall_ms": 11
+        "wall_ms": 10
       },
       "mode": "text",
       "pass": true,
@@ -3155,7 +3155,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 28,
-        "wall_ms": 11
+        "wall_ms": 18
       },
       "mode": "text",
       "pass": true,
@@ -3254,7 +3254,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 28,
-        "wall_ms": 11
+        "wall_ms": 19
       },
       "mode": "text",
       "pass": true,
@@ -3352,7 +3352,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 28,
-        "wall_ms": 12
+        "wall_ms": 20
       },
       "mode": "text",
       "pass": true,
@@ -3450,7 +3450,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 28,
-        "wall_ms": 11
+        "wall_ms": 15
       },
       "mode": "text",
       "pass": true,
@@ -3548,7 +3548,7 @@
       "held_out": true,
       "latency": {
         "tool_path_ms": 28,
-        "wall_ms": 12
+        "wall_ms": 10
       },
       "mode": "text",
       "pass": true,
@@ -3641,7 +3641,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 3,
-        "wall_ms": 10
+        "wall_ms": 9
       },
       "mode": "text",
       "pass": true,
@@ -3823,7 +3823,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 0,
-        "wall_ms": 9
+        "wall_ms": 8
       },
       "mode": "text",
       "pass": true,
@@ -3975,7 +3975,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 0,
-        "wall_ms": 9
+        "wall_ms": 8
       },
       "mode": "text",
       "pass": true,
@@ -4214,7 +4214,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 11
+        "wall_ms": 10
       },
       "mode": "text",
       "pass": true,
@@ -4301,7 +4301,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 10,
-        "wall_ms": 12
+        "wall_ms": 11
       },
       "mode": "text",
       "pass": true,
@@ -4612,7 +4612,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 6,
-        "wall_ms": 10
+        "wall_ms": 9
       },
       "mode": "text",
       "pass": true,
@@ -4903,7 +4903,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 6,
-        "wall_ms": 11
+        "wall_ms": 9
       },
       "mode": "text",
       "pass": true,
@@ -5000,7 +5000,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 14,
-        "wall_ms": 13
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -5673,7 +5673,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 14,
-        "wall_ms": 13
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -5889,7 +5889,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 14,
-        "wall_ms": 13
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -5997,7 +5997,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 14,
-        "wall_ms": 13
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
@@ -6299,7 +6299,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 10
+        "wall_ms": 9
       },
       "mode": "text",
       "pass": true,
@@ -6388,7 +6388,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 9
+        "wall_ms": 10
       },
       "mode": "text",
       "pass": true,
@@ -6477,7 +6477,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 12
+        "wall_ms": 11
       },
       "mode": "text",
       "pass": true,
@@ -6566,7 +6566,7 @@
       "held_out": true,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 10
+        "wall_ms": 9
       },
       "mode": "text",
       "pass": true,
@@ -6653,7 +6653,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 10
+        "wall_ms": 9
       },
       "mode": "text",
       "pass": true,
@@ -6738,7 +6738,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 10
+        "wall_ms": 9
       },
       "mode": "text",
       "pass": true,
@@ -6823,7 +6823,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 12
+        "wall_ms": 9
       },
       "mode": "text",
       "pass": true,
@@ -6908,7 +6908,7 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 10
+        "wall_ms": 15
       },
       "mode": "text",
       "pass": true,
@@ -7142,6 +7142,6 @@
   ],
   "schema_version": 1,
   "split": "release",
-  "started_at": "2026-11-16T17:36:26.636638Z",
+  "started_at": "2026-11-16T18:43:42.435170Z",
   "verdict": "pass"
 }
