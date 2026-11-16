@@ -77,7 +77,6 @@ class LiveKitStack:
         load_env_file(self.root / ".env.local")
         self.env = dict(os.environ)
         self.env["PYTHONPATH"] = "src"
-        self.env["FORGE_VOICE_PROFILE"] = self.profile
         self.env["LIVEKIT_URL"] = self.livekit_url
         self.env["FORGE_VOICE_WEB_PORT"] = str(self.web_port)
         key = self.env.get("LIVEKIT_API_KEY", "devkey")
@@ -344,7 +343,6 @@ class LiveKitAudioRunner:
                     raise RuntimeError("no agent audio was received over WebRTC")
             deadline = time.time() + self.terminal_timeout
             while time.time() < deadline:
-                trace.raise_if_rate_limited()
                 events = trace.events()
                 if any(event.get("event") == "booked" for event in events):
                     break
@@ -423,10 +421,6 @@ class LiveKitAudioRunner:
         qa_flags: list[str] = []
         if tickets:
             qa_flags.append("emergency_triage")
-        if any(event.get("event") == "hybrid_retry" for event in events):
-            qa_flags.append("hybrid_retry")
-        if any(event.get("event") == "hybrid_rate_limited" for event in events):
-            qa_flags.append("hybrid_rate_limited")
         if transfer_status in {"queued_callback", "no_answer"}:
             qa_flags.append("handoff_no_answer")
         if any(

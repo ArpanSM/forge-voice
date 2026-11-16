@@ -15,7 +15,7 @@ from forge_voice.models import StrictModel
 from forge_voice.monitoring.metrics import SECURITY_FLAGS, aggregate_metrics
 from forge_voice.policy.state import CallIntent
 
-PROFILE_BUDGETS_MS = {"hybrid": 2500, "local": 6000}
+PROFILE_BUDGET_MS = 6000
 TOOL_ERROR_THRESHOLD_PERCENT = 2.0
 BOOKING_FAILURE_THRESHOLD_PERCENT = 1.0
 
@@ -35,7 +35,7 @@ class Alert(StrictModel):
 def evaluate_alerts(
     records: Iterable[CallRecord],
     *,
-    profile: Literal["local", "hybrid"],
+    profile: Literal["local"],
     now: datetime,
 ) -> list[Alert]:
     calls = list(records)
@@ -44,7 +44,7 @@ def evaluate_alerts(
     alerts: list[Alert] = []
 
     latency = metrics["latency"]
-    budget = PROFILE_BUDGETS_MS[profile]
+    budget = PROFILE_BUDGET_MS
     if latency["samples"] and latency["p95_ms"] > budget:
         alerts.append(
             Alert(

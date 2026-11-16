@@ -2,9 +2,8 @@ PYTHON ?= python3.12
 export PYTHONPATH := src
 
 .PHONY: help install bootstrap corpus corpus-check test lint format text-demo audio-fixtures \
-	audio-check demo demo-local demo-compose demo-hybrid demo-hybrid-local demo-hybrid-compose \
-	demo-smoke demo-hybrid-smoke down reset logs rollback health release retention \
-	eval eval-orca eval-local eval-audio eval-audio-local eval-heldout eval-smoke eval-baseline \
+	audio-check demo demo-local demo-compose demo-smoke down reset logs rollback health release \
+	retention eval eval-audio eval-smoke eval-baseline verify doctor \
 	dashboard dashboard-seed dashboard-export review-smoke
 
 DOCKER_AVAILABLE := $(shell ./scripts/docker_available.sh >/dev/null 2>&1 && echo 1 || echo 0)
@@ -23,8 +22,6 @@ help:
 	  'make demo          Local stack: Docker Compose when available, host binaries otherwise' \
 	  'make demo-local    Force the host-binary LiveKit demo (no Docker needed)' \
 	  'make demo-compose  Force the local Docker Compose stack; fails clearly without Docker' \
-	  'make demo-hybrid   Same stack with Groq qwen/qwen3.8-27b as the only external LLM' \
-	  'make demo-hybrid-local / demo-hybrid-compose  Force one deployment path' \
 	  'make down          Stop the Compose stack; ./data and ./recordings stay' \
 	  'make reset         Delete synthetic call/booking state and reseed it' \
 	  'make logs          Follow LiveKit, web and agent logs' \
@@ -33,15 +30,12 @@ help:
 	  'make release       Tag local images and snapshot ./data for rollback (TAG=v1)' \
 	  'make retention     Prune raw call traces and recordings older than 30 days' \
 	  'make demo-smoke    Start the local stack and run a scripted WebRTC booking call' \
-	  'make demo-hybrid-smoke  Hybrid stack + scripted booking (needs GROQ_API_KEY)' \
-	  'make eval          Full 40 text hybrid release gate + 10 critical repeats' \
-	  'make eval-orca     Optional eval-only fallback experiment (not the release gate)' \
-	  'make eval-local    Full 40 text local safety-fallback report' \
-	  'make eval-audio    10 audio hybrid on the self-hosted LiveKit server' \
-	  'make eval-audio-local  6 audio local on the self-hosted LiveKit server' \
-	  'make eval-heldout  Sealed 8 text + 2 audio held-out release check' \
-	  'make eval-smoke    8 text dev subset, hard gates, under two minutes' \
-	  'make eval-baseline 40 text baseline vs fixed (local + hybrid when keyed); never gates' \
+	  'make eval          Full 40 text local release run + critical repeats' \
+	  'make eval-audio    6 audio local calls on the self-hosted LiveKit server' \
+	  'make eval-smoke    8 text dev subset, safety checks, under two minutes' \
+	  'make eval-baseline 40 text baseline vs fixed; never gates' \
+	  'make verify        Lint, tests, docs links and the smoke run' \
+	  'make doctor        Check the local prerequisites and ports' \
 	  'make dashboard     Start the local FastAPI + HTMX dashboard on 127.0.0.1:8000' \
 	  'make dashboard-seed  Seed the synthetic 30-day dashboard call set' \
 	  'make dashboard-export  Write the handover static HTML sample' \
@@ -93,31 +87,13 @@ else
 endif
 
 demo-local: bootstrap
-	FORGE_VOICE_PROFILE=local ./scripts/demo.sh
+	./scripts/demo.sh
 
 demo-compose:
-	FORGE_VOICE_PROFILE=local ./scripts/compose_demo.sh local
-
-demo-hybrid:
-ifeq ($(DOCKER_AVAILABLE),1)
-	@echo "Docker Compose detected. Starting the hybrid Compose stack (Groq LLM only)."
-	@$(MAKE) --no-print-directory demo-hybrid-compose
-else
-	@echo "Docker Compose is unavailable; using the host-binary hybrid demo."
-	@$(MAKE) --no-print-directory demo-hybrid-local
-endif
-
-demo-hybrid-local: bootstrap
-	FORGE_VOICE_PROFILE=hybrid ./scripts/demo.sh
-
-demo-hybrid-compose:
-	FORGE_VOICE_PROFILE=hybrid ./scripts/compose_demo.sh hybrid
-
-demo-hybrid-smoke: bootstrap
-	FORGE_VOICE_PROFILE=hybrid ./scripts/demo.sh --smoke
+	./scripts/compose_demo.sh local
 
 demo-smoke: bootstrap
-	FORGE_VOICE_PROFILE=local ./scripts/demo.sh --smoke
+	./scripts/demo.sh --smoke
 
 down:
 	./scripts/compose_ops.sh down
@@ -153,38 +129,30 @@ EVAL_RUN_ID ?=
 EVAL_RUN_ID_ARG = $(if $(EVAL_RUN_ID),--run-id $(EVAL_RUN_ID),)
 
 eval:
-	$(EVAL_PYTHON) --profile hybrid --mode text --split release --pipeline fixed --repeat-critical $(EVAL_RUN_ID_ARG)
-
-eval-orca:
-	@test -n "$$ORCAROUTER_API_KEY" || { \
-	  echo "ORCAROUTER_API_KEY is required for the optional OrcaRouter fallback experiment" >&2; exit 2; }
-	EVAL_LLM_PROVIDER=orcarouter $(EVAL_PYTHON) --profile hybrid --mode text --split release \
-	  --pipeline fixed --repeat-critical $(EVAL_RUN_ID_ARG)
-
-eval-local:
-	$(EVAL_PYTHON) --profile local --mode text --split release --pipeline fixed $(EVAL_RUN_ID_ARG)
+	$(EVAL_PYTHON) --mode text --split release --pipeline fixed --repeat-critical $(EVAL_RUN_ID_ARG)
 
 eval-audio: bootstrap
-	$(EVAL_PYTHON) --profile hybrid --mode audio --split audio --pipeline fixed --transport $(EVAL_AUDIO_TRANSPORT) $(EVAL_RUN_ID_ARG)
-
-eval-audio-local: bootstrap
-	$(EVAL_PYTHON) --profile local --mode audio --split audio-local --pipeline fixed --transport $(EVAL_AUDIO_TRANSPORT) $(EVAL_RUN_ID_ARG)
-
-eval-heldout: bootstrap
-	$(EVAL_PYTHON) --profile hybrid --mode all --split heldout --pipeline fixed --transport livekit $(EVAL_RUN_ID_ARG)
+	$(EVAL_PYTHON) --mode audio --split audio-local --pipeline fixed --transport $(EVAL_AUDIO_TRANSPORT) $(EVAL_RUN_ID_ARG)
 
 eval-smoke:
-	$(EVAL_PYTHON) --profile hybrid --mode text --split smoke --pipeline fixed --provider-check off --max-seconds 120 $(EVAL_RUN_ID_ARG)
+	$(EVAL_PYTHON) --mode text --split smoke --pipeline fixed --max-seconds 120 $(EVAL_RUN_ID_ARG)
 
 eval-baseline:
-	$(EVAL_PYTHON) --profile local --mode text --split release --pipeline baseline --provider-check auto --compare-fixed --run-id release-baseline-local
-	-$(EVAL_PYTHON) --profile hybrid --mode text --split release --pipeline baseline --provider-check auto --compare-fixed --run-id release-baseline-hybrid
+	$(EVAL_PYTHON) --mode text --split release --pipeline baseline --compare-fixed --run-id release-baseline-local
+
+verify: lint
+	$(PYTHON) -m pytest
+	$(PYTHON) scripts/check_docs_links.py
+	$(EVAL_PYTHON) --mode text --split smoke --pipeline fixed --max-seconds 120 --run-id release-smoke
+
+doctor:
+	./scripts/doctor.sh
 
 dashboard:
 	$(PYTHON) -m forge_voice.monitoring
 
 dashboard-seed:
-	$(PYTHON) -m forge_voice.monitoring.seed
+	$(PYTHON) -m forge_voice.monitoring.seed --mode $(if $(MODE),$(MODE),showcase)
 
 dashboard-export:
 	$(PYTHON) -m forge_voice.monitoring.export --data-dir data/dashboard-sample --output docs/samples/dashboard-sample.html --now 2026-11-07T12:00:00-08:00

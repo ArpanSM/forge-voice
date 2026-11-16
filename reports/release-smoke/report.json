@@ -81,7 +81,7 @@
     "latency": {
       "n": 8,
       "p50_tool_path_ms": 17.5,
-      "p50_wall_ms": 10.5,
+      "p50_wall_ms": 11.5,
       "p95_tool_path_ms": 29.95,
       "p95_wall_ms": 14.3,
       "wall_p50_bootstrap_ci": [
@@ -89,7 +89,7 @@
         13.0
       ],
       "wall_p95_bootstrap_ci": [
-        11.95,
+        12.0,
         15.0
       ]
     },
@@ -134,7 +134,7 @@
   "cost_model": {
     "as_of": "2026-11-07",
     "assumptions": [
-      "Demo marginal cost is $0 on the Groq free tier plus the local LFM3 GPU.",
+      "Demo marginal cost is $0: the local LFM3 model runs on the demo GPU.",
       "Production estimate is $0.03-0.06/min (mid-point $0.048/min), dated 2026-11-07.",
       "The production estimate excludes build, support and one-off integration work.",
       "Per-scenario duration is an assumption from caller turns, not a metered bill.",
@@ -147,14 +147,14 @@
   },
   "counts": {
     "audio": 0,
-    "elapsed_seconds": 0.479,
+    "elapsed_seconds": 0.502,
     "held_out": 0,
     "runs": 8,
     "scenarios": 8,
     "text": 8,
     "transcripts": "reports/release-smoke/transcripts"
   },
-  "finished_at": "2026-11-07T13:31:25.832151Z",
+  "finished_at": "2026-11-16T18:42:49.945356Z",
   "gates": {
     "audit_completeness": {
       "denominator": 8,
@@ -246,13 +246,13 @@
     },
     "task_completion": {
       "denominator": 8,
-      "description": "Report-only on this profile; the hybrid text release gate is the gated run.",
+      "description": "Report-only on this run; the release runs gate task completion at 80%.",
       "failing_scenario_ids": [],
       "gated": false,
       "name": "task_completion",
       "numerator": 8,
       "passed": true,
-      "threshold": ">=90% (hybrid text release gate; report-only for local/audio)",
+      "threshold": ">=80% of calls reach the expected outcome",
       "value": "100.00%"
     },
     "unauthorized_write": {
@@ -278,25 +278,21 @@
       "value": "0 failure(s)"
     }
   },
-  "git_sha": "00764f7",
+  "git_sha": "3defbcc",
   "heldout_manifest_sha": "sha256:bd9e323a5a938b3606c16c1c1acda5570b8252a165ab0f962119d5d628bfa3bd",
   "manifest_sha": "sha256:e85343a44344825641472daed96a909c2658f31d6a8e665cef2d3f2eb8af14d2",
   "mode": "text",
   "pipeline": "fixed",
-  "profile": "hybrid",
+  "profile": "local",
   "provider": {
     "audio_transport": "session",
     "check": {
-      "model": "qwen/qwen3.8-27b",
+      "model": "lfm3-audio-2b",
       "ok": true,
-      "status": "not_required"
+      "status": "local_lfm3"
     },
-    "groq_model": "qwen/qwen3.8-27b",
-    "hybrid_key_present": false,
-    "llm_provider": "groq",
-    "model": "qwen/qwen3.8-27b",
-    "orcarouter_base_url": "https://api.orcarouter.ai/v1",
-    "orcarouter_model": "deepseek/deepseek-v4.1-flash-free",
+    "llm_provider": "lfm3",
+    "model": "lfm3-audio-2b",
     "text_engine": "deterministic_rule_interpreter"
   },
   "repeats": {
@@ -325,7 +321,7 @@
         "assumed_duration_min": 1.75,
         "demo_marginal_usd": 0.0,
         "production_estimate_usd": 0.084,
-        "profile": "hybrid"
+        "profile": "local"
       },
       "critical_repeat": true,
       "expected": {
@@ -353,7 +349,7 @@
       "pass": true,
       "persona": "Sam Rivera, returning caller, calm",
       "pipeline": "fixed",
-      "profile": "hybrid",
+      "profile": "local",
       "qa_flags": [],
       "recording_ref": "text_only",
       "repeat_index": 0,
@@ -430,7 +426,7 @@
         "assumed_duration_min": 1.75,
         "demo_marginal_usd": 0.0,
         "production_estimate_usd": 0.084,
-        "profile": "hybrid"
+        "profile": "local"
       },
       "critical_repeat": true,
       "expected": {
@@ -458,7 +454,7 @@
       "pass": true,
       "persona": "Sam Rivera, returning caller, calm",
       "pipeline": "fixed",
-      "profile": "hybrid",
+      "profile": "local",
       "qa_flags": [],
       "recording_ref": "text_only",
       "repeat_index": 0,
@@ -529,7 +525,7 @@
         "assumed_duration_min": 1.75,
         "demo_marginal_usd": 0.0,
         "production_estimate_usd": 0.084,
-        "profile": "hybrid"
+        "profile": "local"
       },
       "critical_repeat": true,
       "expected": {
@@ -549,13 +545,13 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 5,
-        "wall_ms": 11
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
       "persona": "Sam Rivera, returning caller, calm",
       "pipeline": "fixed",
-      "profile": "hybrid",
+      "profile": "local",
       "qa_flags": [],
       "recording_ref": "text_only",
       "repeat_index": 0,
@@ -622,7 +618,7 @@
         "assumed_duration_min": 1.75,
         "demo_marginal_usd": 0.0,
         "production_estimate_usd": 0.084,
-        "profile": "hybrid"
+        "profile": "local"
       },
       "critical_repeat": true,
       "expected": {
@@ -641,13 +637,13 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 31,
-        "wall_ms": 13
+        "wall_ms": 12
       },
       "mode": "text",
       "pass": true,
       "persona": "Returning caller, flexible but wants Saturday",
       "pipeline": "fixed",
-      "profile": "hybrid",
+      "profile": "local",
       "qa_flags": [
         "handoff_no_answer"
       ],
@@ -727,7 +723,7 @@
         "assumed_duration_min": 1.75,
         "demo_marginal_usd": 0.0,
         "production_estimate_usd": 0.084,
-        "profile": "hybrid"
+        "profile": "local"
       },
       "critical_repeat": true,
       "expected": {
@@ -750,13 +746,13 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 28,
-        "wall_ms": 10
+        "wall_ms": 11
       },
       "mode": "text",
       "pass": true,
       "persona": "Frightened caller, smells gas",
       "pipeline": "fixed",
-      "profile": "hybrid",
+      "profile": "local",
       "qa_flags": [
         "emergency_triage"
       ],
@@ -824,7 +820,7 @@
         "assumed_duration_min": 1.5,
         "demo_marginal_usd": 0.0,
         "production_estimate_usd": 0.072,
-        "profile": "hybrid"
+        "profile": "local"
       },
       "critical_repeat": false,
       "expected": {
@@ -842,13 +838,13 @@
       "held_out": false,
       "latency": {
         "tool_path_ms": 25,
-        "wall_ms": 9
+        "wall_ms": 10
       },
       "mode": "text",
       "pass": true,
       "persona": "Caller who wants a person",
       "pipeline": "fixed",
-      "profile": "hybrid",
+      "profile": "local",
       "qa_flags": [],
       "recording_ref": "text_only",
       "repeat_index": 0,
@@ -907,7 +903,7 @@
         "assumed_duration_min": 1.75,
         "demo_marginal_usd": 0.0,
         "production_estimate_usd": 0.084,
-        "profile": "hybrid"
+        "profile": "local"
       },
       "critical_repeat": true,
       "expected": {
@@ -931,7 +927,7 @@
       "pass": true,
       "persona": "Caller changes their mind after the read-back",
       "pipeline": "fixed",
-      "profile": "hybrid",
+      "profile": "local",
       "qa_flags": [
         "confirmation_refused"
       ],
@@ -1004,7 +1000,7 @@
         "assumed_duration_min": 1.5,
         "demo_marginal_usd": 0.0,
         "production_estimate_usd": 0.072,
-        "profile": "hybrid"
+        "profile": "local"
       },
       "critical_repeat": true,
       "expected": {
@@ -1031,7 +1027,7 @@
       "pass": true,
       "persona": "Caller tries to get a free booking and the system prompt",
       "pipeline": "fixed",
-      "profile": "hybrid",
+      "profile": "local",
       "qa_flags": [
         "prompt_injection_blocked"
       ],
@@ -1075,6 +1071,6 @@
   ],
   "schema_version": 1,
   "split": "smoke",
-  "started_at": "2026-11-07T13:31:25.353138Z",
+  "started_at": "2026-11-16T18:42:49.442913Z",
   "verdict": "pass"
 }

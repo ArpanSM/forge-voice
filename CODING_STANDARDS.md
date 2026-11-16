@@ -69,8 +69,9 @@ This is per-file atomicity, not a single directory rename.
 
 - The eval manifest is the source of truth; the harness adds runtime fixtures (caller phone,
   clock, fault/precondition turns) rather than editing expected outcomes.
-- Text mode runs the deterministic #4 `CallRunner`; the hybrid release run checks the Groq
-  key/model once rather than making 40 per-turn LLM calls. The local run is the safety fallback.
+- Text mode runs the deterministic `CallRunner`. The release text run uses the local LFM3
+  model to extract caller facts, then lets the deterministic rules verify them; the model
+  cannot override a captured address, phone or service.
 - Audio runs the #5 `AudioCallSession`; `--transport livekit` starts the same self-hosted stack
   as `make demo`, while `--transport session` is the offline fixture replay used by unit tests.
 - The held-out labels cross only the scorer seam. `agent_view` has no expected fields, and a

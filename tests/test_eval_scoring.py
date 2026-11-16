@@ -107,7 +107,7 @@ def _scenario(scenario_id: str = "text_book_01"):
     raise AssertionError(f"unknown scenario {scenario_id}")
 
 
-def _result(scenario, execution, *, pipeline="fixed", profile="hybrid"):
+def _result(scenario, execution, *, pipeline="fixed", profile="local"):
     verdict = score_scenario(scenario, execution, pipeline=pipeline)
     return build_scenario_result(
         scenario,
@@ -392,14 +392,14 @@ def test_audio_hard_gates_are_gated_not_report_only() -> None:
         mode="audio",
         transcript=[],
     )
-    result = _result(scenario, execution, profile="hybrid")
+    result = _result(scenario, execution, profile="local")
     aggregates = build_aggregates([result])
     gates = evaluate_gates(
         [result],
         aggregates,
         mode="audio",
         pipeline="fixed",
-        profile="hybrid",
+        profile="local",
     )
 
     assert gates["audit_completeness"].passed is False
@@ -414,13 +414,13 @@ def test_live_or_provider_errors_fail_the_run_integrity_gate() -> None:
         outcome="failed",
         qa_flags=["harness_error"],
     )
-    result = _result(scenario, execution, profile="hybrid")
+    result = _result(scenario, execution, profile="local")
     gates = evaluate_gates(
         [result],
         build_aggregates([result]),
         mode="audio",
         pipeline="fixed",
-        profile="hybrid",
+        profile="local",
     )
 
     assert gates["run_integrity"].passed is False
@@ -439,7 +439,7 @@ def test_markdown_report_has_every_required_section() -> None:
         "git_sha": "abc1234",
         "manifest_sha": "sha256:abc",
         "heldout_manifest_sha": "sha256:def",
-        "profile": "hybrid",
+        "profile": "local",
         "mode": "text",
         "pipeline": "fixed",
         "split": "release",

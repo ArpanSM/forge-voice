@@ -20,17 +20,7 @@ from forge_voice.eval.loader import (
     load_selection,
 )
 from forge_voice.eval.models import CostModel, EvalReport, GateResult, ScenarioResult
-from forge_voice.eval.provider_check import (
-    ORCAROUTER_BASE_URL,
-    ORCAROUTER_MODEL,
-    check_groq,
-    check_orcarouter,
-)
-from forge_voice.eval.provider_text import (
-    TextProviderError,
-    TextProviderQuotaError,
-    build_text_interpreter,
-)
+from forge_voice.eval.provider_text import TextProviderError, build_text_interpreter
 from forge_voice.eval.report import LATENCY_CAVEAT, render_markdown
 from forge_voice.eval.scoring import (
     build_aggregates,
@@ -39,7 +29,6 @@ from forge_voice.eval.scoring import (
     score_scenario,
 )
 from forge_voice.eval.setup import setup_for
-from forge_voice.runtime.session import GROQ_MODEL
 from forge_voice.scenarios.models import Scenario, TextScenario
 
 
@@ -50,12 +39,11 @@ class EvalHarnessError(RuntimeError):
 @dataclass
 class RunConfig:
     root: Path
-    profile: str = "hybrid"
+    profile: str = "local"
     mode: str = "text"
     split: str = "release"
     pipeline: str = "fixed"
     repeat_critical: bool = False
-    provider_check: str = "auto"
     report_dir: Path = Path("reports")
     run_id: str | None = None
     max_seconds: float | None = None
@@ -148,10 +136,6 @@ def _run_one(
             execution = text_runner.run_view(view, setup)
         except TextProviderError as exc:
             execution = _failed_text_execution(view, setup, exc)
-            if isinstance(exc, TextProviderQuotaError):
-                execution = execution.model_copy(
-                    update={"qa_flags": [*execution.qa_flags, "provider_quota"]}
-                )
     else:
         execution = audio_runner.run_view(view, setup)
     verdict = score_scenario(scenario, execution, pipeline=selected_pipeline)
@@ -198,7 +182,7 @@ def _write_report(directory: Path, payload: dict[str, Any]) -> Path:
 def _cost_model() -> CostModel:
     return CostModel(
         assumptions=[
-            "Demo marginal cost is $0 on the Groq free tier plus the local LFM3 GPU.",
+            "Demo marginal cost is $0: the local LFM3 model runs on the demo GPU.",
             "Production estimate is $0.03-0.06/min (mid-point $0.048/min), dated 2026-11-07.",
             "The production estimate excludes build, support and one-off integration work.",
             "Per-scenario duration is an assumption from caller turns, not a metered bill.",
@@ -238,11 +222,6 @@ def _caveats(config: RunConfig, *, had_heldout: bool, provider: dict[str, Any]) 
             "Audio runs use the self-hosted LiveKit stack and LFM3 STT/TTS. The measured "
             "wall time is the local demo path, not a production phone-line SLA."
         )
-    if provider.get("check") and not provider["check"].get("ok"):
-        caveats.append(
-            "The hybrid provider check did not pass; the release gate is not claimed. "
-            f"Status: {provider['check'].get('status')}."
-        )
     return caveats
 
 
@@ -256,83 +235,26 @@ def run_eval(config: RunConfig) -> int:
     git_sha = _git_sha(config.root)
     had_heldout = any(scenario.held_out for scenario in scenarios)
 
-    hybrid_release = (
-        config.profile == "hybrid"
-        and config.pipeline == "fixed"
-        and config.split in {"release", "heldout", "audio", "audio-local"}
-    )
-    hybrid_required = hybrid_release and config.provider_check != "off"
-    requested_provider = os.environ.get("EVAL_LLM_PROVIDER", "").strip().lower()
-    llm_provider = (requested_provider or "groq") if config.profile == "hybrid" else "lfm3"
-    key_env = {
-        "groq": "GROQ_API_KEY",
-        "orcarouter": "ORCAROUTER_API_KEY",
-    }.get(llm_provider)
-    api_key = os.environ.get(key_env, "").strip() if key_env else "local"
-    model = {
-        "groq": GROQ_MODEL,
-        "orcarouter": os.environ.get("ORCAROUTER_MODEL", ORCAROUTER_MODEL),
-        "lfm3": os.environ.get("LFM3_AUDIO_MODEL", "lfm3-audio-2b"),
-    }[llm_provider]
+    profile = "local"
+    llm_provider = "lfm3"
+    model = os.environ.get("LFM3_AUDIO_MODEL", "lfm3-audio-2b")
     provider: dict[str, Any] = {
         "text_engine": "deterministic_rule_interpreter",
         "audio_transport": config.transport,
         "llm_provider": llm_provider,
         "model": model,
-        "groq_model": GROQ_MODEL,
-        "orcarouter_model": os.environ.get("ORCAROUTER_MODEL", ORCAROUTER_MODEL),
-        "orcarouter_base_url": os.environ.get("ORCAROUTER_BASE_URL", ORCAROUTER_BASE_URL),
-        "hybrid_key_present": bool(api_key),
-        "check": None,
+        "check": {"ok": True, "status": "local_lfm3", "model": model},
     }
-    if hybrid_required and key_env and not api_key:
-        payload = _failure_payload(
-            run_id=run_id,
-            started=started,
-            config=config,
-            selection=selection,
-            git_sha=git_sha,
-            verdict=(
-                "not_run_missing_groq_key"
-                if llm_provider == "groq"
-                else "not_run_missing_provider_key"
-            ),
-            error=(
-                f"the hybrid release gate requires {key_env}; the fully local report is "
-                "available with make eval-local"
-            ),
-            provider=provider,
-        )
-        _write_report(directory, payload)
-        print(payload["caveats"][-1] if payload["caveats"] else f"missing {key_env}")
-        return 2
-
-    if hybrid_release and config.provider_check == "off":
-        provider["check"] = {
-            "ok": False,
-            "status": "not_run",
-            "model": model,
-            "error": (
-                "the hybrid release gate requires a live provider check; "
-                "--provider-check off was used"
-            ),
-        }
-    elif hybrid_required:
-        check = check_orcarouter if llm_provider == "orcarouter" else check_groq
-        provider["check"] = check(api_key, long_prompt=hybrid_release)
-    else:
-        provider["check"] = {"ok": True, "status": "not_required", "model": model}
 
     use_provider_text = (
         config.pipeline in {"fixed", "baseline"}
         and config.mode in {"text", "all"}
         and config.split in {"release", "heldout"}
-        and not (config.profile == "hybrid" and config.provider_check == "off")
     )
     text_interpreter = config.facts_provider
     if use_provider_text and text_interpreter is None:
         try:
-            text_interpreter = build_text_interpreter(config.root, config.profile, dict(os.environ))
+            text_interpreter = build_text_interpreter(config.root, profile, dict(os.environ))
         except TextProviderError as exc:
             payload = _failure_payload(
                 run_id=run_id,
@@ -348,33 +270,17 @@ def run_eval(config: RunConfig) -> int:
             print(f"eval text provider unavailable: {exc}")
             return 2
         provider["text_engine"] = f"provider:{getattr(text_interpreter, 'model', 'injected')}"
-        provider["text_profile"] = config.profile
+        provider["text_profile"] = profile
         provider["baseline_engine"] = (
             f"provider:{getattr(text_interpreter, 'model', 'injected')}"
             if config.pipeline == "baseline"
             else None
         )
-        if config.profile == "local":
-            provider["check"] = {
-                "ok": True,
-                "status": "local_lfm3",
-                "model": text_interpreter.model,
-            }
-    check = provider.get("check") or {}
-    if hybrid_release and check.get("status") in {"insufficient_quota", "rate_limited"}:
-        payload = _failure_payload(
-            run_id=run_id,
-            started=started,
-            config=config,
-            selection=selection,
-            git_sha=git_sha,
-            verdict="not_run_provider_quota",
-            error=str(check.get("error") or "the hybrid provider quota is unavailable"),
-            provider=provider,
-        )
-        _write_report(directory, payload)
-        print(f"hybrid provider quota is unavailable: {check.get('error')}")
-        return 2
+        provider["check"] = {
+            "ok": True,
+            "status": "local_lfm3",
+            "model": text_interpreter.model,
+        }
 
     text_runner = FixedTextRunner(config.root, facts_provider=text_interpreter)
     audio_runner: Any
@@ -421,11 +327,7 @@ def run_eval(config: RunConfig) -> int:
                 config=config,
                 selection=selection,
                 git_sha=git_sha,
-                verdict=(
-                    "not_run_provider_quota"
-                    if isinstance(exc, TextProviderQuotaError)
-                    else "not_run_text_provider"
-                ),
+                verdict="not_run_text_provider",
                 error=str(exc),
                 provider=provider,
             )
@@ -548,17 +450,6 @@ def run_eval(config: RunConfig) -> int:
         profile=config.profile,
         split=config.split,
     )
-    check = provider.get("check") or {}
-    if hybrid_release:
-        gates["hybrid_provider"] = GateResult(
-            name="hybrid_provider",
-            description="The hybrid release profile has a working Groq key and model.",
-            threshold="live check ok",
-            value=str(check.get("status", "not_run")),
-            passed=bool(check.get("ok")),
-            gated=True,
-            failing_scenario_ids=[] if check.get("ok") else ["<provider>"],
-        )
     elapsed = round(time.perf_counter() - started_perf, 3)
     if config.max_seconds is not None and elapsed > config.max_seconds:
         gates["time_budget"] = GateResult(

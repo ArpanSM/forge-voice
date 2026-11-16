@@ -24,7 +24,7 @@ def build_provider(
 ) -> ChatProvider:
     """Build the configured provider.
 
-    `fake` is fully offline. `lfm3` and `groq` require an injected HTTP transport and base URL;
+    `fake` is fully offline. `lfm3` requires an injected HTTP transport and base URL;
     without them the build fails closed instead of attempting a hidden network call.
     """
     if settings.provider == "fake":

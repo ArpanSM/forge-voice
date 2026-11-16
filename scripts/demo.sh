@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Start the fully local voice demo: livekit-server, FastAPI page/token server and the agent.
-# `make demo` sets FORGE_VOICE_PROFILE=local; `make demo-hybrid` sets hybrid (Groq LLM only).
+# Start the voice demo: livekit-server, FastAPI page/token server and the agent.
+# One local LFM3-Audio-2B model handles STT, the conversation and TTS.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROFILE="${FORGE_VOICE_PROFILE:-local}"
 # shellcheck source=scripts/python_bin.sh
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/python_bin.sh"
@@ -17,33 +16,16 @@ for arg in "$@"; do
   esac
 done
 
-if [[ "$PROFILE" != "local" && "$PROFILE" != "hybrid" ]]; then
-  echo "FORGE_VOICE_PROFILE must be local or hybrid, not $PROFILE" >&2
-  exit 2
-fi
-
-echo "MODE: host-binary local demo (no Docker Compose; profile: $PROFILE)."
+echo "MODE: host-binary local demo (one local model; no external API)."
 "$ROOT/scripts/prepare_local_env.sh" "$ROOT"
 
-PRESERVED_GROQ_KEY="${GROQ_API_KEY:-}"
 set -a
 # shellcheck disable=SC1091
 source "$ROOT/.env.local"
 set +a
-# A copied .env.example may carry an empty GROQ_API_KEY; keep an explicit shell key.
-if [[ -n "$PRESERVED_GROQ_KEY" ]]; then
-  export GROQ_API_KEY="$PRESERVED_GROQ_KEY"
-fi
-export FORGE_VOICE_PROFILE="$PROFILE"
 export LIVEKIT_URL="${LIVEKIT_URL:-ws://localhost:7880}"
 export LIVEKIT_API_KEY="${LIVEKIT_API_KEY:-devkey}"
 # Pass local dev credentials through the server environment, never argv/ps.
-
-if [[ "$PROFILE" == "hybrid" && -z "${GROQ_API_KEY:-}" ]]; then
-  echo "make demo-hybrid needs GROQ_API_KEY (environment or .env.local)." >&2
-  echo "Use make demo for the fully local profile; no external call is allowed there." >&2
-  exit 2
-fi
 
 if ! curl -fsS --max-time 3 "http://127.0.0.1:8082/health" >/dev/null 2>&1; then
   echo "LFM3-Audio-2B is not healthy on 127.0.0.1:8082." >&2
@@ -113,7 +95,7 @@ if ! curl -fsS --max-time 1 "http://127.0.0.1:8000/health" >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Starting the LiveKit agent worker (profile: $PROFILE) …"
+echo "Starting the LiveKit agent worker …"
 (
   cd "$ROOT"
   PYTHONPATH=src exec "$PYTHON_BIN" -m forge_voice.runtime.livekit_agent dev

@@ -1,8 +1,8 @@
-"""OpenAI-compatible chat adapter used by both LFM3 and Groq profiles.
+"""OpenAI-compatible chat adapter for the local LFM3 model.
 
 Only request shaping and response parsing live here. Network I/O is delegated to an injected
 `HttpTransport`, which keeps unit tests offline and makes the same adapter usable against the
-local LFM3 server or Groq.
+local LFM3 server.
 """
 
 from __future__ import annotations

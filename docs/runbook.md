@@ -1,141 +1,124 @@
-# Local runbook — one page
+# Local runbook
 
-**What this is:** the local-only deploy and recovery steps for the Harborlight + Summit
-voice demo. The browser, token page, dashboard and admin are one FastAPI app;
-LiveKit is self-hosted; LFM3-Audio-2B stays on the host GPU. **No Cloud transport, hosted
-URL, SIP, TURN or paid provider** is used.
+**What this is:** the one-page start, stop, reset and recovery guide for the local Forge Voice demo.
+**For:** the person running the demo on the Linux GPU laptop.
+**Status:** local-only; not a production operations manual.
 
-**For:** operators deploying, resetting or rolling back the local demo.
-**Status:** matches the local-only first slice; not a production runbook.
+## What runs
 
-## Prerequisites
-
-- Linux laptop with the 4 GB GPU and LFM3-Audio-2B (`lfm3 audio`).
-- Docker Engine + Docker Compose v2.20 or newer for the Compose path. The Compose path uses
-  **Linux host networking** so the browser and the agent share LiveKit's loopback media;
-  it is not supported on Docker Desktop/macOS/Windows in this slice.
-- `curl` and **Python 3.12+** for the preflight and `make health` helpers (`python3` works
-  if it is 3.12+; set `FORGE_VOICE_PYTHON` otherwise). These are required even when Docker
-  is the only runtime. The host-binary fallback additionally uses `make install`.
-- Set `FORGE_VOICE_UID=$(id -u)` and `FORGE_VOICE_GID=$(id -g)` if they are not 1000, so
-  the non-root containers keep `./data`, `./recordings` and `./tenants` user-owned.
-- Free ports: `7880`/`7881` LiveKit TCP, `7882` LiveKit UDP, `8000` web, `8081` agent health, `8082` LFM3.
-- A local LiveKit dev key/secret in `.env.local`; an optional free Groq key for hybrid.
-
-## 1. First run
-
-```bash
-cp .env.example .env.local       # gitignored; never commit it
-scripts/prepare_local_env.sh .   # fills a random local LIVEKIT_API_SECRET if blank
-# Optional hybrid only: GROQ_API_KEY=... in .env.local or the environment
-lfm3 audio                       # host GPU; wait for http://127.0.0.1:8082/health
-make demo                        # Compose when Docker is available, host binaries otherwise
-```
-
-`make demo` chooses the Docker Compose stack when Docker + Compose + the daemon are
-reachable; otherwise it prints `MODE: host-binary` and uses the original host demo. It
-never implies Compose ran when it did not. The paths are explicit when you need them:
-
-```bash
-make demo-local       # host-binary livekit-server; no Docker
-make demo-compose     # one-stack Compose path; fails if Docker/LFM3/curl/Python/a port is missing
-make demo-hybrid      # same stack, LFM3 audio + Groq qwen/qwen3.8-27b as the only external LLM
-make demo-hybrid-local
-make demo-hybrid-compose
-```
-
-The Compose path waits for LiveKit, web `/health`, agent readiness and LFM3 `/health`.
-It fails closed with a clear message if LFM3 is down, a port is taken or a healthcheck
-never passes. `make demo` never claims the Compose stack ran when Docker is absent.
-
-## 2. URLs
-
-| What | URL |
+| Piece | Where |
 |---|---|
-| Browser demo / token page | <http://localhost:8000> |
-| Dashboard | <http://localhost:8000/dashboard> |
-| Weekly review | <http://localhost:8000/review> |
-| Admin config editor | <http://localhost:8000/admin> |
-| Machine-readable metrics | <http://localhost:8000/metrics.json> |
-| Health | <http://localhost:8000/health> |
-| LiveKit (self-hosted) | `ws://localhost:7880` |
-| LFM3 on the host GPU | <http://127.0.0.1:8082/health> |
+| Browser demo, dashboard, review and admin | `http://127.0.0.1:8000` |
+| Self-hosted LiveKit signal and WebRTC | `ws://localhost:7880`, TCP 7881, UDP 7882 |
+| LFM3-Audio-2B (STT + conversation + TTS) | `http://127.0.0.1:8082` |
+| LiveKit agent worker | health on `127.0.0.1:8081` |
+| Call records and traces | `./data` |
 
-All binds are loopback. Compose uses host networking but every process binds `127.0.0.1`;
-the browser page and dashboard are not exposed to the LAN or the internet.
+Everything binds to loopback. The Compose path uses Linux host networking so the browser and the agent share LiveKit's loopback media. There is no hosted URL, Cloud transport, SIP trunk or paid provider in this path.
 
-## 3. Profiles
+## Before the first run
 
-| Command | STT/TTS | LLM | External calls |
-|---|---|---|---|
-| `make demo` / `make demo-compose` | local LFM3 | local LFM3 | none |
-| `make demo-hybrid` / `make demo-hybrid-compose` | local LFM3 | Groq `qwen/qwen3.8-27b` | Groq only |
+- Linux laptop with a GPU that can hold the local model (the demo was measured on a 4 GB GTX 1050 Ti).
+- Python 3.12+.
+- `curl`.
+- Docker Compose v2.20+ for the Compose path, or the host-binary fallback.
+- `lfm3` on `PATH` (the local model loader).
+- Free ports: 7880, 7881, 7882, 8000, 8081, 8082.
 
-The fully local profile is the offline fallback. The hybrid is the headline demo when a
-free Groq key is available. Hybrid fails closed without `GROQ_API_KEY`; no paid fallback
-is added.
+```bash
+make install
+make bootstrap
+cp .env.example .env.local
+scripts/prepare_local_env.sh .
+make doctor
+```
 
-## 4. Daily commands
+`make doctor` prints a MISS for anything required and a note for anything optional. It never changes the system.
+
+## Start
+
+```bash
+lfm3 audio                  # terminal 1; wait for http://127.0.0.1:8082/health
+make demo                   # terminal 2; Compose when available, host binaries otherwise
+```
+
+`make demo` chooses the Docker Compose stack when Docker is reachable, otherwise it prints `MODE: host-binary` and runs the three host processes. It never claims Compose ran when it did not.
+
+Open <http://localhost:8000>. The page has a business picker, a live transcript, and three short scripts: book a repair, handle an emergency, move an appointment.
+
+The first start seeds a clean 30-day operations view (14 synthetic calls) so the dashboard has something to show. The evaluation incidents are separate: set `FORGE_VOICE_DASHBOARD_SEED=eval` if you want the full test set with deliberate failures.
+
+## Pages
+
+| Page | Purpose |
+|---|---|
+| `/` | Try a call; live transcript; demo scripts. |
+| `/dashboard` | Calls answered, jobs booked, emergencies, response time and recent calls. |
+| `/calls/{id}` | One call: what happened, conversation, tools, timings. |
+| `/review` | Weekly quality sample; mark reviewed; draft a test case. |
+| `/admin` | Validated business settings for Harborlight and Summit. |
+| `/metrics.json` | Machine-readable aggregates. |
+| `/health` | Liveness and configuration. |
+
+## Daily commands
 
 | Command | What it does |
 |---|---|
-| `make logs` | Follow LiveKit, web and agent logs. |
-| `make health` | Probe LFM3, LiveKit, web and agent readiness; nonzero on failure. |
-| `make down` | Stop Compose. `./data`, `./recordings` and `.env.local` stay. |
-| `make reset` | Stop, delete synthetic calls/bookings/traces/recordings and reseed the 30-day dashboard set. `./data/backup` stays. |
-| `make demo` | Start again. |
-| `make release TAG=v1` | Stop writers, tag web/agent images and snapshot `./data` into `./data/backup`. |
-| `make rollback` | Start the previous tags; restore `./data/backup` when the schema changed. |
-| `make retention` | Prune raw `data/calls/*.jsonl` and `recordings/` older than 30 days. |
+| `make health` | Checks LFM3, LiveKit, web and agent readiness. |
+| `make logs` | Follows the Compose logs. |
+| `make down` | Stops Compose; `./data` and `./recordings` stay. |
+| `make reset` | Stops, deletes synthetic calls/bookings/traces/recordings and reseeds the showcase set. |
+| `make retention` | Prunes raw call traces and recordings older than 30 days. |
+| `make dashboard-seed` | Writes the showcase set; add `MODE=eval` for the full test set. |
+| `make release TAG=v1` | Stops writers, tags images and snapshots `./data` for rollback. |
+| `make rollback` | Starts the previous tags and restores `./data/backup` when the schema changed. |
 
-Retention is **30 days** for dashboard records, raw call traces and recordings. The web app
-prunes raw traces/recordings on start (the dashboard store prunes its own cache); `make
-retention` runs the same job explicitly. `make reset` is the explicit clean slate and
-reseeds the deterministic set.
+## Stop and reset
 
-## 5. Rollback
+```bash
+# Ctrl-C in the host-binary terminal stops the three processes.
+make down                  # Compose path
+make reset                 # clean synthetic state and reseed
+```
 
-1. Before an upgrade: `make release TAG=v1` (or keep the previous image tags). Release
-   stops the services first so SQLite/WAL files are copied consistently.
-2. If the schema changed, set `FORGE_VOICE_SCHEMA_VERSION` to the new value for that release,
-   e.g. `FORGE_VOICE_SCHEMA_VERSION=2 make release TAG=v2`. The release writes
-   `.release/current`, `.release/previous`, both schema markers and `./data/backup`.
-3. `make rollback` reads the previous tag, stops the stack, restores `./data/backup` if
-   the recorded schema differs, then runs the previous images with `up --wait --no-build`.
+`make reset` is the explicit clean slate. It does not delete `.env.local`, the model, the pinned LiveKit binary or `./data/backup`.
+
+## Change a business
+
+Open `/admin`, choose Harborlight or Summit, edit the validated YAML, and press **Validate and save**. Invalid YAML or an unknown field is rejected before the live config changes. The change applies to new calls.
+
+The page edits the tenant YAML only. It does not create a new business, change code, or edit the evaluation manifest.
+
+## Rollback
+
+1. Before an upgrade: `make release TAG=v1`.
+2. If the schema changed, set `FORGE_VOICE_SCHEMA_VERSION` for the new release.
+3. `make rollback` reads the previous tag, stops the stack, restores `./data/backup` if needed, and starts the previous images.
 4. Run `make health` and one clean booking before declaring the rollback good.
 
-Rollback is local and one command; there is no hosted deployment to revert. If no backup
-exists and the schema changed, the command fails closed rather than mixing schemas.
+The release stops writers before copying SQLite/WAL files, so the backup is consistent.
 
-## 6. Common failures
+## Common failures
 
 | Symptom | Check | Fix |
 |---|---|---|
-| `LFM3-Audio-2B is not healthy` | `lfm3 status`; `curl 127.0.0.1:8082/health` | `lfm3 audio`; wait for the model; check GPU memory |
-| `Port 7880/7881/7882/8000/8081 is already in use` | `ss -ltnup` | `make down`, or stop the process using the port |
-| Docker path fails immediately | `docker info`; `docker compose version`; `python3 --version`; `curl --version` | Start/install Docker, Python 3.12+ and curl; or use `make demo-local` |
-| Root-owned data after Compose | `ls -ln data recordings tenants` | Set `FORGE_VOICE_UID=$(id -u)` and `FORGE_VOICE_GID=$(id -g)` in `.env.local`, rebuild |
-| Browser cannot join | `make health`; `make logs` | Restart the stack; check `LIVEKIT_URL` and key/secret |
-| Agent joins but no audio | Agent log; LFM3 log; mic permission | Allow the mic; confirm `host.docker.internal:8082`; restart agent |
-| Token expired | Browser console / web log | Reload the page; tokens are 120 s by design |
-| Groq `429` / rate limit | Agent log | Use `make demo` (fully local); do not add a paid fallback |
-| Dashboard empty | `./data`; one live call | Run a call; `make reset` reseeds |
-| Admin edit rejected | `/admin` error text | Fix the YAML field; invalid edits never write or reload |
-| Recording missing | `./recordings`; consent flag | Enable recording; respect opt-out; `text_only` is valid |
-| `unknown_tenant` | `/token` response | Use a configured tenant; unknown tenants fail closed |
+| `LFM3-Audio-2B is not healthy` | `lfm3 status`; `curl 127.0.0.1:8082/health` | `lfm3 audio`; wait for the model; check GPU memory. |
+| Port already in use | `ss -ltnup` | `make down`, or stop the process using the port. |
+| Docker path fails immediately | `docker info`; `docker compose version` | Start Docker, or use `make demo-local`. |
+| Root-owned data after Compose | `ls -ln data recordings tenants` | Set `FORGE_VOICE_UID=$(id -u)` and `FORGE_VOICE_GID=$(id -g)`, rebuild. |
+| Browser cannot join | `make health`; `make logs` | Restart the stack; check `LIVEKIT_URL`, key and secret. |
+| Agent joins but no audio | Agent log; LFM3 log; microphone permission | Allow the mic; confirm `host.docker.internal:8082`; restart the agent. |
+| Token expired | Browser console / web log | Reload the page; tokens are 120 seconds by design. |
+| Dashboard empty | `./data`; one live call | Run a call; `make reset` reseeds the showcase set. |
+| Admin edit rejected | `/admin` error text | Fix the YAML field; invalid edits never write or reload. |
+| Recording missing | `./recordings`; consent flag | The demo keeps text transcripts; audio recording is not enabled by default. |
+| `unknown_tenant` | `/token` response | Use a configured business; unknown businesses fail closed. |
 
-## 7. Free-tier and honest limits
+## Limits
 
-- Demo cost is **$0** on free tiers + the local GPU. Production estimate is
-  **$0.03–0.06/min**, not measured here. No paid fallback exists.
-- Groq free-tier limits apply only to hybrid. When exhausted, use the fully local profile.
-- Measured 10-turn p95 first audio is **5.3 s**; barge-in is **~0.88 s**. No sub-3 s or
-  sub-2 s claim. Latency is report-only.
-- LFM3 is a 2B model on a 4 GB GPU; no proactive silence prompt, fragile degraded ZIP and
-  no long-utterance guard are known limits. Use short, clean turns and digit-by-digit ZIPs.
-- No phone/SIP, real calendar/CRM/SMS, payments, HIPAA/PCI, 24/7 on-call, multilingual
-  booking or visual workflow builder. New tenants, services and integrations are change
-  requests (see [handover.md](handover.md)).
+- Local-only; no phone number, SIP, TURN, hosted URL, real calendar/CRM/SMS, payments, HIPAA/PCI claim or 24/7 on-call. There is no paid provider or paid fallback in this path.
+- Typical first audio is about 3 seconds; the slowest measured turn is 5.3 seconds on the 4 GB demo laptop. That is not a production SLA.
+- The local 2B model needs short, clean turns. The demo uses one question at a time, ZIP digits one at a time and no long silence.
+- Synthetic data only. Dashboard records, raw traces and recordings older than 30 days are pruned.
 
-Training: [training.md](training.md). Handover and the 30-day support boundary:
-[handover.md](handover.md).
+Training: [training.md](training.md). Handover and support boundary: [handover.md](handover.md). Monitoring: [monitoring.md](monitoring.md).

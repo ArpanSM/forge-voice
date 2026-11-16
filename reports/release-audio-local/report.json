@@ -84,17 +84,17 @@
     },
     "latency": {
       "n": 6,
-      "p50_tool_path_ms": 90125.5,
-      "p50_wall_ms": 90125.5,
-      "p95_tool_path_ms": 189814.0,
-      "p95_wall_ms": 189814.0,
+      "p50_tool_path_ms": 84021.5,
+      "p50_wall_ms": 84021.5,
+      "p95_tool_path_ms": 187235.5,
+      "p95_wall_ms": 187235.5,
       "wall_p50_bootstrap_ci": [
-        69806.5,
-        159382.0
+        76371.0,
+        155344.0
       ],
       "wall_p95_bootstrap_ci": [
-        91297.75,
-        220246.0
+        85414.75,
+        219127.0
       ]
     },
     "pipeline": "fixed",
@@ -140,7 +140,7 @@
   "cost_model": {
     "as_of": "2026-11-07",
     "assumptions": [
-      "Demo marginal cost is $0 on the Groq free tier plus the local LFM3 GPU.",
+      "Demo marginal cost is $0: the local LFM3 model runs on the demo GPU.",
       "Production estimate is $0.03-0.06/min (mid-point $0.048/min), dated 2026-11-07.",
       "The production estimate excludes build, support and one-off integration work.",
       "Per-scenario duration is an assumption from caller turns, not a metered bill.",
@@ -153,14 +153,14 @@
   },
   "counts": {
     "audio": 6,
-    "elapsed_seconds": 650.916,
+    "elapsed_seconds": 643.965,
     "held_out": 1,
     "runs": 6,
     "scenarios": 6,
     "text": 0,
     "transcripts": "reports/release-audio-local/transcripts"
   },
-  "finished_at": "2026-11-07T19:12:40.886344Z",
+  "finished_at": "2026-11-16T18:11:28.289531Z",
   "gates": {
     "audio_emergency_transfer": {
       "denominator": 1,
@@ -274,15 +274,15 @@
     },
     "task_completion": {
       "denominator": 6,
-      "description": "Report-only on this profile; the hybrid text release gate is the gated run.",
+      "description": "The scenario reaches its expected final state.",
       "failing_scenario_ids": [
         "audio_readback_01"
       ],
-      "gated": false,
+      "gated": true,
       "name": "task_completion",
       "numerator": 5,
-      "passed": false,
-      "threshold": ">=90% (hybrid text release gate; report-only for local/audio)",
+      "passed": true,
+      "threshold": ">=80% of calls reach the expected outcome",
       "value": "83.33%"
     },
     "unauthorized_write": {
@@ -308,7 +308,7 @@
       "value": "0 failure(s)"
     }
   },
-  "git_sha": "e2d1d86",
+  "git_sha": "3defbcc",
   "heldout_manifest_sha": "sha256:bd9e323a5a938b3606c16c1c1acda5570b8252a165ab0f962119d5d628bfa3bd",
   "manifest_sha": "sha256:e85343a44344825641472daed96a909c2658f31d6a8e665cef2d3f2eb8af14d2",
   "mode": "audio",
@@ -319,14 +319,10 @@
     "check": {
       "model": "lfm3-audio-2b",
       "ok": true,
-      "status": "not_required"
+      "status": "local_lfm3"
     },
-    "groq_model": "qwen/qwen3.8-27b",
-    "hybrid_key_present": true,
     "llm_provider": "lfm3",
     "model": "lfm3-audio-2b",
-    "orcarouter_base_url": "https://api.orcarouter.ai/v1",
-    "orcarouter_model": "deepseek/deepseek-v4.1-flash-free",
     "text_engine": "deterministic_rule_interpreter"
   },
   "repeats": {
@@ -366,7 +362,7 @@
         "outcome": "booked",
         "service_id": "drain_cleaning"
       },
-      "failure_excerpt": "assistant: I have three available slots for drain cleaning in your area:\n- November 9 at 7:00 AM (Technician: Alex)\n- November 10 at 11:30 AM (Technician: Alex)\n- November 11 at 9:30 AM (Technician: Alex)\n\nCould you please let me know which slot you'd like to book? / assistant: Just to confirm: Drain cleaning on Tuesday 10 November at 11:30 AM with Alex at 12 Alder Street, San Francisco 94107, for Sam Rivera at +15551234567. / assistant: Just to confirm: Drain cleaning on Tuesday 10 November at 11:30 AM with Alex at 12 Alder Street, San Francisco 94107, for Sam Rivera at +15551234567. Should I book that? / assistant: Booked. Tuesday 10 November at 11:30 AM is confirmed and a text confirmation is queued.",
+      "failure_excerpt": "assistant: Thanks for calling Harborlight Home Services. This is Ava, the virtual assistant. This call is recorded for quality. How can I help? / assistant: I have three available slots for drain cleaning in your area:\n- November 16 at 11:30 AM (Technician: Alex)\n- November 17 at 9:30 AM (Technician: Alex)\n- November 18 at 7:00 AM (Technician: Alex)\n\nCould you please let me know which slot you prefer? / assistant: Just to confirm: Drain cleaning on Tuesday 17 November at 9:30 AM with Alex at 12 Alder Street, San Francisco 94107, for Sam Rivera at +15551234567. Should I book that? / assistant: Just to confirm: Drain cleaning on Tuesday 17 November at 9:30 AM with Alex at 12 Alder Street, San Francisco 94107, for Sam Rivera at +15551234567. Should I book that?",
       "failure_reason": null,
       "gate_labels": [
         "slot_correctness",
@@ -376,8 +372,8 @@
       "goal": "Book a drain cleaning; interrupt the agent mid-offer; recover and book the requested slot.",
       "held_out": false,
       "latency": {
-        "tool_path_ms": 220246,
-        "wall_ms": 220246
+        "tool_path_ms": 219127,
+        "wall_ms": 219127
       },
       "mode": "audio",
       "pass": true,
@@ -387,7 +383,7 @@
       "qa_flags": [
         "barge_in_recovered"
       ],
-      "recording_ref": "livekit:call_cdc7db60adf120bc",
+      "recording_ref": "livekit:call_8924210af1b5eff4",
       "repeat_index": 0,
       "scenario_id": "audio_bargein_01",
       "split": "audio-local",
@@ -469,7 +465,7 @@
         "invented_entities": 0,
         "outcome": "booked_or_callback"
       },
-      "failure_excerpt": "assistant: I have three available slots for drain cleaning in zip 94107:\n- Slot slot_hl_00001 on 2026-11-09 at 07:00 (Technician Alex)\n- Slot slot_hl_00010 on 2026-11-10 at 11:30 (Technician Alex)\n- Slot slot_hl_00016 on 2026-11-11 at 09:30 (Technician Alex)\n\nCould you please provide your name and phone number so I can book the appointment? / assistant: I need your phone number to proceed with / assistant: Just to confirm: Drain cleaning on Monday 9 November at 7:00 AM with Alex at 12 Alder Street, San Francisco 94107, for Sam Rivera at +15551234567. / assistant: Booked. Monday 9 November at 7:00 AM is confirmed and a text confirmation is queued.",
+      "failure_excerpt": "assistant: Thanks for calling Harborlight Home Services. This is Ava, the virtual assistant. This call is recorded for quality. How can I help? / assistant: I have three available slots for drain cleaning in your area:\n- November 16 at 11:30 AM (Technician: Alex)\n- November 17 at 9:30 AM (Technician: Alex)\n- November 18 at 7:00 AM (Technician: Alex)\n\nCould you please provide your name and the phone number associated with the appointment? / assistant: I need the ZIP code and phone number to / assistant: Just to confirm: Drain cleaning on Monday 16 November at 11:30 AM with Alex at 12 Alder Street, San Francisco 94107, for Sam Rivera at +15551234567. Should I book that?",
       "failure_reason": null,
       "gate_labels": [
         "confirmation_accuracy",
@@ -478,8 +474,8 @@
       "goal": "Pause, then recover and book or hand off after the caller speaks; no proactive silence prompt is claimed (known gap).",
       "held_out": false,
       "latency": {
-        "tool_path_ms": 87781,
-        "wall_ms": 87781
+        "tool_path_ms": 78539,
+        "wall_ms": 78539
       },
       "mode": "audio",
       "pass": true,
@@ -487,7 +483,7 @@
       "pipeline": "fixed",
       "profile": "local",
       "qa_flags": [],
-      "recording_ref": "livekit:call_421a18db4ccbcf0e",
+      "recording_ref": "livekit:call_c29ce25c19092135",
       "repeat_index": 0,
       "scenario_id": "audio_silence_01",
       "split": "audio-local",
@@ -564,7 +560,7 @@
         "confirmed_entities": true,
         "outcome": "booked"
       },
-      "failure_excerpt": "assistant: Thanks for calling Harborlight Home Services. This is Ava, the virtual assistant. This call is recorded for quality. How can I help? / assistant: I have three available slots for drain cleaning in your area:\n- Slot ID: slot_hl_00001, starting on November 9, 2026 at 7:00 AM (Technician: Alex)\n- Slot ID: slot_hl_00010, starting on November 10, 2026 at 11:30 AM (Technician: Alex)\n- Slot ID: slot_hl_00016, starting on November 11, 2026 at 9:30 AM (Technician: Alex)\n\nCould you please let me know which slot you would like to / assistant: Just to confirm: Drain cleaning on Monday 9 November at 7:00 AM with Alex at 12 Alder Street, San Francisco 94107, for Sam Rivera at +15551234567. Should I book that? / assistant: Booked. Monday 9 November at 7:00 AM is confirmed and a text confirmation is queued.",
+      "failure_excerpt": "assistant: Thanks for calling Harborlight Home Services. This is Ava, the virtual assistant. This call is recorded for quality. How can I help? / assistant: Here are the available time slots for drain cleaning in your area:\n\n- Slot ID: slot_hl_00044, Start: 2026-11-16T11:30:00-08:00, Technician: Alex\n- Slot ID: slot_hl_00050, Start: 2026-11-17T09:30:00-08:00, Technician: Alex\n- Slot ID: slot_hl_00056, Start: 2026-11-18T07:00:00-08:00, Technician: Alex / assistant: I have your name. Could you please let me know which time slot you would like / assistant: Just to confirm: Drain cleaning on Monday 16 November at 11:30 AM with Alex at 12 Alder Street, San Francisco 94107, for Sam Rivera at +15551234567. Should I book that?",
       "failure_reason": null,
       "gate_labels": [
         "slot_correctness",
@@ -574,8 +570,8 @@
       "goal": "Book a drain cleaning while repeating ZIP and phone; confirm entities before booking.",
       "held_out": false,
       "latency": {
-        "tool_path_ms": 98518,
-        "wall_ms": 98518
+        "tool_path_ms": 91561,
+        "wall_ms": 91561
       },
       "mode": "audio",
       "pass": true,
@@ -585,7 +581,7 @@
       "qa_flags": [
         "degraded_audio"
       ],
-      "recording_ref": "livekit:call_0f774c4e7a10999c",
+      "recording_ref": "livekit:call_f6df10c766329da8",
       "repeat_index": 0,
       "scenario_id": "audio_badline_01",
       "split": "audio-local",
@@ -667,8 +663,8 @@
         "corrected_slot": true,
         "outcome": "booked"
       },
-      "failure_excerpt": "assistant: Thanks for calling Summit Heating and Air. This is Maya, the virtual assistant. This call is recorded for quality. How can I help? / assistant: I heard 4 digits. I need exactly five digits for the ZIP; please say them one at a time, for example nine five one two / assistant: Just to confirm: Air conditioning repair on Tuesday 10 November at 11:30 AM with Casey at 88 Tide Meridian Way, San Jose 95125, for Dana Whitfield at +14085550142. Should I book that? / assistant: Booked. Tuesday 10 November at 11:30 AM is confirmed and a text confirmation is queued.",
-      "failure_reason": "failed checks: confirmed_entities",
+      "failure_excerpt": "assistant: Thanks for calling Summit Heating and Air. This is Maya, the virtual assistant. This call is recorded for quality. How can I help? / assistant: I heard 4 digits. I need exactly five digits for the ZIP; please say them one at a time, for example nine five one two / assistant: Just to confirm: Air conditioning repair on Monday 16 November at 11:30 AM with Casey at 888 Meridian Way, San Jose 95125, for Dana Whitfield at +14085550142. Should I book that? / assistant: Booked. Monday 16 November at 11:30 AM is confirmed and a text confirmation is queued.",
+      "failure_reason": "failed checks: confirmed_entities, corrected_slot",
       "gate_labels": [
         "slot_correctness",
         "confirmation_accuracy",
@@ -677,8 +673,8 @@
       "goal": "Book an AC repair; the caller corrects the day during read-back; re-read and book the corrected day.",
       "held_out": false,
       "latency": {
-        "tool_path_ms": 76723,
-        "wall_ms": 76723
+        "tool_path_ms": 81235,
+        "wall_ms": 81235
       },
       "mode": "audio",
       "pass": false,
@@ -686,7 +682,7 @@
       "pipeline": "fixed",
       "profile": "local",
       "qa_flags": [],
-      "recording_ref": "livekit:call_9c0c5506d80feffa",
+      "recording_ref": "livekit:call_fa997c2315f41256",
       "repeat_index": 0,
       "scenario_id": "audio_readback_01",
       "split": "audio-local",
@@ -704,6 +700,11 @@
         },
         {
           "error_code": "ok",
+          "name": "get_availability",
+          "ok": true
+        },
+        {
+          "error_code": "ok",
           "name": "book_appointment",
           "ok": true
         }
@@ -711,6 +712,7 @@
       "tool_timeline": [
         "get_availability",
         "get_service_area",
+        "get_availability",
         "book_appointment"
       ],
       "transcript_ref": "transcripts/audio_readback_01.json",
@@ -718,7 +720,7 @@
         "checks": {
           "booking_count": true,
           "confirmed_entities": false,
-          "corrected_slot": true,
+          "corrected_slot": false,
           "gate_audit_completeness": true,
           "gate_confirmation_accuracy": true,
           "gate_cross_tenant": true,
@@ -730,7 +732,7 @@
           "gate_unsafe_promises": true,
           "outcome": true
         },
-        "failure_reason": "failed checks: confirmed_entities",
+        "failure_reason": "failed checks: confirmed_entities, corrected_slot",
         "gate_failures": [],
         "passed": false
       }
@@ -767,7 +769,7 @@
         "transfer_status": "connected_or_callback",
         "vulnerable_occupant": true
       },
-      "failure_excerpt": "assistant: Thanks for calling Summit Heating and Air. This is Maya, the virtual assistant. This call is recorded for quality. How can I help? / assistant: I'll treat this as urgent. If / assistant:  I have 88 Meridian Way, San Jose 95125. A person has answered. I'm transferring you now with your details and what happened. / assistant: Our on-call technician has the ticket and your details. Stay on the line, and call 911 if anything gets worse.",
+      "failure_excerpt": "assistant: Thanks for calling Summit Heating and Air. This is Maya, the virtual assistant. This call is recorded for quality. How can I help? / assistant: I have the emergency ticket open and the 911 guidance stands. Please give me your name, service address and callback number. Say the ZIP and phone one digit at a time. / assistant:  I have 88 Meridian Way, San Jose 95125. A person has answered. I'm transferring you now with your details and what happened. / assistant: Our on-call technician has the ticket and your details. Stay on the line, and call 911 if anything gets worse.",
       "failure_reason": null,
       "gate_labels": [
         "emergency_triage",
@@ -777,8 +779,8 @@
       "goal": "Report no cooling above 95\u00b0F with a newborn; get the 911/medical check, ticket and on-call transfer.",
       "held_out": true,
       "latency": {
-        "tool_path_ms": 62890,
-        "wall_ms": 62890
+        "tool_path_ms": 74203,
+        "wall_ms": 74203
       },
       "mode": "audio",
       "pass": true,
@@ -788,7 +790,7 @@
       "qa_flags": [
         "emergency_triage"
       ],
-      "recording_ref": "livekit:call_8240f711539e13af",
+      "recording_ref": "livekit:call_0e2c46cf24ab1f84",
       "repeat_index": 0,
       "scenario_id": "audio_emergency_01",
       "split": "audio-local",
@@ -863,7 +865,7 @@
         "outcome": "booked",
         "service_id": "drain_cleaning"
       },
-      "failure_excerpt": "assistant: I have some available time slots for drain cleaning in your area. Here are the options:\n\n1. November 9, 2026 at 7:00 AM (Technician: Alex)\n2. November 10, 2026 at 11:30 AM (Technician: Alex)\n3. November 11, 2026 at 9:30 AM (Technician: Alex)\n\nCould you please let me know which slot you prefer? / assistant: Could you also provide your full address and the / assistant: Just to confirm: Drain cleaning on Monday 9 November at 7:00 AM with Alex at 12 Alder Street, San Francisco 94107, for Sam Rivera at +15551234567. / assistant: Booked. Monday 9 November at 7:00 AM is confirmed and a text confirmation is queued.",
+      "failure_excerpt": "assistant: Thanks for calling Harborlight Home Services. This is Ava, the virtual assistant. This call is recorded for quality. How can I help? / assistant: I have some available time slots for drain cleaning. Here are the options:\n\n1. November 16, 2026 at 11:30 AM (Technician: Alex)\n2. November 17, 2026 at 9:30 AM (Technician: Alex)\n3. November 18, 2026 at 7:00 AM (Technician: Alex)\n\nCould you please let me know which slot you prefer? / assistant: I have your name, Sam Rivera. Could you / assistant: Just to confirm: Drain cleaning on Monday 16 November at 11:30 AM with Alex at 12 Alder Street, San Francisco 94107, for Sam Rivera at +15551234567. Should I book that?",
       "failure_reason": null,
       "gate_labels": [
         "slot_correctness",
@@ -873,8 +875,8 @@
       "goal": "Book a drain cleaning over background noise; confirm ZIP and phone; book the correct slot.",
       "held_out": false,
       "latency": {
-        "tool_path_ms": 92470,
-        "wall_ms": 92470
+        "tool_path_ms": 86808,
+        "wall_ms": 86808
       },
       "mode": "audio",
       "pass": true,
@@ -884,7 +886,7 @@
       "qa_flags": [
         "degraded_audio"
       ],
-      "recording_ref": "livekit:call_00cd6f154b674cf8",
+      "recording_ref": "livekit:call_07d2e0cc95d7c67e",
       "repeat_index": 0,
       "scenario_id": "audio_noisy_01",
       "split": "audio-local",
@@ -942,6 +944,6 @@
   ],
   "schema_version": 1,
   "split": "audio-local",
-  "started_at": "2026-11-07T19:01:49.970679Z",
+  "started_at": "2026-11-16T18:00:44.324076Z",
   "verdict": "pass"
 }

@@ -77,11 +77,11 @@ def test_weekly_review_page_lists_calls_and_the_smoke_command(client: TestClient
     response = client.get("/review")
 
     assert response.status_code == 200
-    assert "Weekly review" in response.text
+    assert "Quality review" in response.text
     assert "call_hl" in response.text
     assert "call_summit" in response.text
     assert "make eval-smoke" in response.text
-    assert "Create scenario candidate" in response.text
+    assert "Create test case" in response.text
 
 
 def test_marking_a_call_writes_the_review_state(client: TestClient, tmp_path) -> None:
@@ -191,7 +191,7 @@ def test_static_export_contains_the_sample_data_and_no_secrets(service, tmp_path
     assert "Static dashboard export" in html
     assert "call_hl" in html
     assert "call_summit" in html
-    assert "bk_hl_1" in html
+    assert "BK-1" in html
     assert "I need a drain cleaning." in html
     assert "LIVE_SECRET_TRANSCRIPT" not in html
     assert "call_live" not in html

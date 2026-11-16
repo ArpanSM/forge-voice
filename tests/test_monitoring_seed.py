@@ -73,7 +73,7 @@ def test_seeded_call_set_renders_cards_and_matches_the_metrics_export(tmp_path) 
     records = service.calls()
 
     assert dashboard.status_code == 200
-    assert "Total calls" in dashboard.text
+    assert "Calls answered" in dashboard.text
     assert str(len(records)) in dashboard.text
     assert exported["metrics"]["calls"]["total"] == len(records)
     emergency = [record for record in records if record.intent is CallIntent.emergency]
@@ -82,7 +82,7 @@ def test_seeded_call_set_renders_cards_and_matches_the_metrics_export(tmp_path) 
     assert exported["metrics"]["emergency_triage_rate"]["numerator"] == len(emergency_ok)
     checked = [record for record in records if record.slot_checked]
     assert exported["metrics"]["slot_error_rate"]["denominator"] == len(checked)
-    assert exported["metrics"]["slot_error_rate"]["numerator"] > 0
+    assert exported["metrics"]["slot_error_rate"]["numerator"] == 0
     assert exported["metrics"]["latency"]["samples"] > 0
 
 
@@ -97,7 +97,7 @@ def test_service_seeds_once_and_does_not_duplicate_calls(tmp_path) -> None:
     service.ensure_seeded()
     second = len(service.calls())
 
-    assert first == second >= 20
+    assert first == second >= 10
 
 
 def test_expired_traces_are_not_reimported_on_every_sync(tmp_path) -> None:

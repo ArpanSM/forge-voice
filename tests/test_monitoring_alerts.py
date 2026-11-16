@@ -49,18 +49,6 @@ def test_p95_over_the_active_profile_budget_alerts() -> None:
     assert alerts[0].threshold == 6000
 
 
-def test_hybrid_budget_is_tighter_than_local() -> None:
-    records = [
-        make_call("call_1", profile="hybrid", turn_latencies=[latency(2600, llm=1900)]),
-        make_call("call_2", profile="hybrid", turn_latencies=[latency(2700, llm=2000)]),
-    ]
-
-    alerts = evaluate_alerts(records, profile="hybrid", now=NOW)
-
-    assert _kinds(alerts) == {"latency_p95_over_budget"}
-    assert alerts[0].threshold == 2500
-
-
 def test_tool_error_rate_alerts_above_two_percent() -> None:
     events = [tool("get_availability") for _ in range(39)]
     events.append(tool("get_availability", ok=False, error_code="timeout"))

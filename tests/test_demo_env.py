@@ -47,8 +47,7 @@ def test_prepare_creates_a_private_env_file_without_printing_the_secret(
 def test_prepare_fills_an_empty_secret_from_a_copied_env_file(tmp_path: Path) -> None:
     path = tmp_path / ".env.local"
     path.write_text(
-        "LIVEKIT_URL=ws://localhost:7880\nLIVEKIT_API_KEY=devkey\n"
-        "LIVEKIT_API_SECRET=\nFORGE_VOICE_PROFILE=local\n",
+        "LIVEKIT_URL=ws://localhost:7880\nLIVEKIT_API_KEY=devkey\nLIVEKIT_API_SECRET=\n",
         encoding="utf-8",
     )
     path.chmod(0o644)

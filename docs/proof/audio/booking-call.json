@@ -1,0 +1,65 @@
+{
+  "title": "A booking call at Harborlight Home Services",
+  "turns": [
+    [
+      "agent",
+      "Thanks for calling Harborlight Home Services. This is Ava, the virtual assistant. This call is recorded for quality. How can I help?"
+    ],
+    [
+      "caller",
+      "Hi, I need a drain cleaning."
+    ],
+    [
+      "agent",
+      "I can help with that. Can I get your name, service address, ZIP and callback number?"
+    ],
+    [
+      "caller",
+      "My name is Sam Rivera. My address is 12 Alder Street, San Francisco. The ZIP is nine, four, one, zero, seven."
+    ],
+    [
+      "agent",
+      "And the best phone number to reach you?"
+    ],
+    [
+      "caller",
+      "Four one five, five five five, zero one zero one."
+    ],
+    [
+      "agent",
+      "Thanks. What day works for you?"
+    ],
+    [
+      "caller",
+      "Tuesday morning would be great."
+    ],
+    [
+      "agent",
+      "I have Tuesday at nine thirty in the morning with Alex. Does that work?"
+    ],
+    [
+      "caller",
+      "Yes, that works."
+    ],
+    [
+      "agent",
+      "Just to confirm: a drain cleaning on Tuesday at nine thirty AM with Alex at 12 Alder Street, San Francisco, 94107, for Sam Rivera at four one five, five five five, zero one zero one. Should I book that?"
+    ],
+    [
+      "caller",
+      "Yes, book it."
+    ],
+    [
+      "agent",
+      "Booked. Tuesday at nine thirty AM is confirmed and a text confirmation is queued. Is there anything else?"
+    ],
+    [
+      "caller",
+      "No, that's all. Thank you."
+    ],
+    [
+      "agent",
+      "Thanks for calling Harborlight. Have a good day."
+    ]
+  ]
+}

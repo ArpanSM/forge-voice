@@ -7,8 +7,8 @@
 ## Context
 
 Later tickets need stable tenants, seed state and scenarios across demos, tests and
-evaluation runs. A model call must be swappable between local LFM3 and Groq without changing
-policy, tools or tests.
+evaluation runs. The model is a replaceable language layer; policy, tools and tests must
+not depend on which local model build is loaded.
 
 ## Decision
 
@@ -20,8 +20,8 @@ policy, tools or tests.
 - Typed tools use one common result envelope with stable error codes (implemented in #4);
   scenario records keep their own expected/actual result shape.
 - `ChatProvider` is the provider seam. `FakeProvider` is deterministic and offline for unit
-  tests. LFM3 and Groq adapters accept an injected HTTP transport and are not exercised over
-  the network in unit tests.
+  tests. The LFM3 adapter accepts an injected HTTP transport and is not exercised over the
+  network in unit tests.
 
 ## Consequences
 

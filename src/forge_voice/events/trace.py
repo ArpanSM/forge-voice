@@ -69,7 +69,7 @@ def _build_record(events: list[dict[str, Any]]) -> CallRecord | None:
         (
             event.get("profile")
             for event in events
-            if event.get("event") == "profile" and event.get("profile") in {"local", "hybrid"}
+            if event.get("event") == "profile" and event.get("profile") == "local"
         ),
         "local",
     )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime
 from typing import Literal
 
@@ -41,7 +42,7 @@ class CallRecord(StrictModel):
 
     call_id: str = Field(min_length=1)
     tenant_id: str = Field(min_length=1)
-    profile: Literal["local", "hybrid"] = "local"
+    profile: Literal["local"] = "local"
     caller_phone: str | None = None
     intent: CallIntent | None = None
     outcome: CallOutcome
@@ -71,6 +72,12 @@ class CallRecord(StrictModel):
     emergency_category: str | None = None
     emergency_safety_script: str | None = None
     emergency_triage_ok: bool | None = None
+
+    @property
+    def display_id(self) -> str:
+        """A short, stable call reference for people, not the raw trace id."""
+        digest = hashlib.sha256(self.call_id.encode("utf-8")).hexdigest()[:4].upper()
+        return f"C-{digest}"
 
     @property
     def duration_seconds(self) -> int:
@@ -118,7 +125,7 @@ class CallRecord(StrictModel):
         cls,
         result: CallResult,
         *,
-        profile: Literal["local", "hybrid"],
+        profile: Literal["local"],
         started_at: datetime,
         ended_at: datetime,
         turn_latencies: list[LatencyBreakdown] | None = None,

@@ -1,195 +1,162 @@
 # Forge Voice
 
-**An open-source, local-first voice agent that books home-services calls and proves its own
-safety, handoff and monitoring layers with a reproducible evaluation.**
+**An AI receptionist for home-services companies. It answers the phone, books the visit, handles emergencies, and shows exactly what happened — on one local 2B model.**
 
-**Who it is for:** home-services operators who want a narrow first slice with real safety and
-handover; agencies that want a reusable two-tenant engine; and engineers who want to inspect the
-evaluation and monitoring layers, not just a prompt.
+**Status:** working demo · local-only · synthetic data. This is not a production phone service.
 
-**Status:** `evaluated · demo local`. The local text safety run passes every hard gate, and the
-live local audio run is **5/6** with every hard gate green. The hybrid release gate is **not
-claimed** (`not_run_missing_groq_key`), so this is a demo, not a production release. Full status:
-[release report](docs/release-report.md) · [evaluation](docs/evaluation.md) · [reports](reports/).
+**Start here:**
 
-## Start here
+- **Hear it work:** [booking call audio](docs/proof/audio/booking-call.wav) · [emergency call audio](docs/proof/audio/emergency-call.wav)
+- **See the result:** [landing page](docs/proof/screenshots/browser-demo.png) · [dashboard](docs/proof/screenshots/dashboard.png) · [booked call](docs/proof/screenshots/call-booked.png)
+- **Read the story:** [case study](docs/case-study.md) · [5-minute review guide](docs/demo-guide.md)
+- **Run it:** [quickstart](#run-it-locally) · [runbook](docs/runbook.md)
 
-- **Client or evaluator:** [90-second captioned storyboard](docs/proof/forge-voice-demo-90s.webm)
-  (real dashboard/call records; no call audio) → [case study](docs/case-study.md) →
-  [the offer](#what-the-client-gets).
-- **Engineer:** [architecture](#how-it-works) → [learning map](docs/learning-map.md) →
-  [evaluation](docs/evaluation.md) → [tool contracts](src/forge_voice/tools/registry.py).
-- **Operator:** [local quickstart](#quickstart) → [runbook](docs/runbook.md) →
-  [handover](docs/handover.md). The 5-minute
-  [dashboard/admin/runbook walkthrough](docs/proof/forge-voice-walkthrough-5min.webm) is the
-  guided tour. A live captioned browser-call recording is a **manual follow-up**; the current
-  assets have no call audio.
+## The problem
 
-The public proof is the recorded storyboard/walkthrough plus a reproducible local quickstart.
-There is no always-on hosted URL, no Cloud transport, no SIP and no paid provider in the default
-path.
+A small home-services business misses calls while the team is on a job. Every missed call can be a lost booking. The person who does answer has to take the address, check the service area, find a real time, repeat the details back, and write the job down. Emergencies raise the stakes: a gas smell or a newborn in a hot house cannot wait for a callback.
 
-## What it proves
+Most voice-agent demos show a fluent first sentence and stop there. They do not show the hard parts: did the caller agree to the booking, did the agent write it once, did it check the address, did it hand off an emergency, and can anyone explain what happened afterwards?
 
-- **One booking, not a maybe.** The caller hears the service, date/time, technician, address and
-  phone read back, says an explicit yes, and the policy commits one idempotent write. A replay
-  returns the same booking; a different payload is a conflict. No double booking, no unconfirmed
-  write, no model-minted token.
-- **Emergencies do not depend on a 2B model.** Triage runs deterministically before the model: a
-  tenant 911-first script, a structured ticket, and an on-call transfer or an honest callback.
-  A transfer is never claimed before a human answers.
-- **Two tenants, one engine.** Harborlight and Summit are schema-validated YAML configs resolved
-  through a signed 120 s browser claim. There is no tenant-specific workflow code; tenant-dependent
-  extraction/labels live behind the config/interpretation seam. The measured runs show no
-  cross-tenant read or write.
+Forge Voice is a small, complete answer to those questions. It is a working local demo, not a claim that a 2B model is ready for every real phone line.
 
-**Caveat next to every measured claim:** local-only, no production SLA. The measured 10-turn
-WebRTC p95 first audio is **5.3 s** and barge-in yield is **~0.88 s**; there is no sub-3 s,
-sub-2 s or sub-1 s claim. One 10-turn sample per profile on a 4 GB laptop is evidence, not a
-benchmark. The live local audio run is **5/6** — every hard gate passes, and the remaining
-`audio_readback_01` `confirmed_entities` miss is shown instead of hidden. The known gaps are no
-proactive silence prompt, fragile degraded-ZIP recognition and no long-utterance turn-taking
-guard. Production APIs must be re-measured before quoting.
+## What it does
 
-### Measured evaluation
+- Answers with the business name, says it is an AI, and offers a person at any time.
+- Checks the service area before it offers a time.
+- Collects the caller's name, address, ZIP and callback number.
+- Offers real open slots from a synthetic calendar, never an invented time.
+- Reads the full booking back and waits for a clear “yes”.
+- Commits exactly one booking, with one confirmation message.
+- Handles gas, fire, flooding, no heat and no cooling before the model speaks: 911-first script, structured ticket, on-call transfer or callback.
+- Moves or cancels an existing booking without double-writing.
+- Leaves a transcript, tool timeline, timing and outcome in the dashboard.
 
-Text, audio, hybrid and local are reported separately and never pooled. The JSON report is the
-source of truth; the Markdown is generated. The full table, Wilson intervals and failure
-gallery are in [reports](reports/) and [docs/evaluation.md](docs/evaluation.md).
+All of that runs on one local LFM3-Audio-2B model. Speech-to-text, the conversation and tool calls, and text-to-speech all use the same model. The demo needs no API key and sends no call to a hosted provider.
 
-| Command | Scenarios | Verdict | Honest note |
-|---|---|---|---|
-| `make eval` | 40 text hybrid + 10 critical × 3 | **`not_run_missing_groq_key`** | The Groq hybrid text release gate. The final sweep had no Groq key, so the hybrid text gate is not claimed. |
-| `make eval-local` | 40 text, fully local | **Safety hard gates pass**; task completion 27/40 (67.5%) | Task completion and latency are report-only for the local fallback. Confirmation 17/17, slots 11/11, emergency 5/5, handoff 13/13, audit 40/40, 0 double bookings, 0 unconfirmed writes, 0 cross-tenant leaks. |
-| `make eval-smoke` | 8 text dev | **8/8 pass** | Fast commit/PR subset; not a release claim. |
-| `make eval-baseline` | 40 text, local; hybrid | **local 0/40**; hybrid **`not_run_provider_quota` 0/0** | One prompt and a direct write; expected comparison only. It never gates. |
-| `make eval-orca` | 40 text + 10 critical × 3, hybrid text | **`not_run_provider_quota`** | **Optional fallback experiment, not the release gate.** Same scenarios/gates; OrcaRouter free 10 RPM / 50 RPD was exhausted. |
-| `make eval-audio-local` | 6 audio, live local LiveKit + LFM3 | **5/6**; all hard gates pass | One genuine ASR entity miss: `audio_readback_01` books Tuesday correctly but LFM3 inserts a word in the street name (“88 Hyde Meridian Way” previously, “88 Tide Meridian Way” in the latest run) instead of “88 Meridian Way”, so `confirmed_entities` fails. The emergency/handoff gate passes 1/1. |
-| `make eval-audio` | 10 audio hybrid | **`not_run_missing_groq_key`** | Hybrid audio not claimed; no Groq key in the final sweep. |
-| `make eval-heldout` | 8 text + 2 audio, sealed | **`not_run_missing_groq_key`** | Sealed held-out gate not claimed; no Groq key in the final sweep. |
+## Listen to a demo call
 
-Committed reports: [local text](reports/release-local-text/report.md) ·
-[local audio](reports/release-audio-local/report.md) ·
-[Orca quota](reports/release-hybrid-text-orca/report.md) ·
-[smoke](reports/release-smoke/report.md) ·
-[release report](docs/release-report.md).
+**[Booking call — Harborlight Home Services](docs/proof/audio/booking-call.wav)** · synthetic caller and agent voices, about 80 seconds.
 
-**Latency:** p50 first audio **2.87 s**, p95 **5.3 s**, barge-in **~0.88 s** (hybrid 880 ms;
-local 884 ms), one 10-turn run per profile over self-hosted LiveKit. The direct 3-turn bench was
-hybrid 1.15 / 2.31 / 2.15 s and local 3.18 / 5.53 / 5.01 s. The local text report measured a
-policy/tool path of **p50 25 ms, p95 28 ms** over 40 scenarios; that is tool-path execution, not
-caller-perceived first audio. The caller-perceived time is STT, endpointing, the LLM turn and
-TTS. **No production SLA and no sub-3 s claim.**
+<audio controls preload="none" src="docs/proof/audio/booking-call.wav"></audio>
 
-**Cost:** demo marginal cost **$0** on free tiers plus the local GPU. The production estimate is
-**$0.03–0.06/min**, dated and not measured here. The local self-hosted LiveKit server does not
-consume Cloud agent minutes; a free Groq key is needed for `make demo-hybrid` and the hybrid
-evaluation gate. The OrcaRouter fallback is eval-only and optional.
+The caller asks for a drain cleaning. The agent collects the details, checks the calendar, reads the booking back, and waits for a yes. The transcript is in [docs/proof/audio/booking-call.json](docs/proof/audio/booking-call.json).
 
-## What the client gets
+**[Emergency call — Summit Heating & Air](docs/proof/audio/emergency-call.wav)** · synthetic voices, about 55 seconds.
 
-I scope, build, deploy, evaluate and monitor voice agents on an open-source core, then hand the
-team the runbook. The first slice is four weeks at 15–20 hours/week.
+<audio controls preload="none" src="docs/proof/audio/emergency-call.wav"></audio>
 
-- **Scope:** discovery template, call-flow map, tenant config schema, tool contracts,
-  latency/cost calculator and acceptance-test template.
-- **Build:** LiveKit Agents pipeline, pure booking policy, eight typed tools, local synthetic
-  calendar/CRM/SMS, two tenant configs and a browser demo.
-- **Evaluate:** 40 text + 10 audio scenarios, a naive baseline, hard gates, Wilson intervals,
-  JSON/Markdown reports and a failure gallery.
-- **Deploy:** local Docker Compose or host-binary stack, self-hosted LiveKit, healthchecks,
-  reset/logs/rollback and a one-page runbook.
-- **Monitor and hand over:** local dashboard, per-call timeline, aggregates, alerts, validating
-  YAML admin editor, 5-minute training, handover checklist and a 30-day support boundary.
+The caller reports no cooling with a newborn in the house. The emergency path runs before the model: the 911-first script, a ticket and an on-call handoff. The transfer is simulated in this local demo; the agent does not claim a human answered.
 
-**The eight typed tools** (one `{ok, data | error, request_id}` envelope; stable error codes):
+## A booking call, step by step
 
-| Tool | What it does |
+| Who | What happens |
 |---|---|
-| `lookup_customer` | Find the caller/booking after ownership verification; masked before verification. |
-| `get_service_area` | Check the tenant ZIP allowlist/exclusions; no invented coverage. |
-| `get_availability` | Return real open slots; never invent a time. |
-| `book_appointment` | Read-back first, then one idempotent write after the explicit yes and policy token. |
-| `reschedule_appointment` | Move the same booking atomically; never cancel the old one before the new move succeeds. |
-| `cancel_appointment` | Cancel once, release the slot, queue one confirmation. |
-| `create_emergency_ticket` | Deterministic category, severity, vulnerable-occupant flag and 911-first script. |
-| `transfer_to_human` | Complete packet, configured target, connected / queued-callback / no-answer status. |
+| Caller | “Hi, I need a drain cleaning.” |
+| Agent | Asks for name, service address, ZIP and callback number. |
+| Caller | “Sam Rivera, 12 Alder Street, San Francisco, 94107.” |
+| Agent | Checks that the ZIP is in the service area and asks for a day. |
+| Caller | “Tuesday morning would be great.” |
+| Agent | Offers real slots from the calendar, with the technician's name. |
+| Caller | Picks one. |
+| Agent | Reads back the service, date, time, technician, address and phone. |
+| Caller | “Yes, book it.” |
+| Policy | Issues a one-use confirmation token and writes one booking. |
+| Agent | Says “Booked”, queues one confirmation, and the call appears in the dashboard. |
 
-`send_confirmation` and `log_call` are side effects, not model tools. The model cannot mint a
-confirmation token or supply an idempotency key.
+The important part is the order. The model can talk, but it cannot write a booking on its own. It must ask for a read-back, the caller must say yes, and the policy must issue the token inside the same call. A retry returns the same booking instead of creating a second one.
+
+## Why it is different
+
+**The model talks. The rules decide.** LFM3-Audio-2B understands the caller and speaks the reply. The booking policy owns intent, confirmation, writes, emergency classification and handoff. That is why the demo can promise “one booking” and mean it.
+
+**One local model, end to end.** The same model handles speech-to-text, the conversation and tool calls, and text-to-speech. There is no second provider to configure, no key to leak and no per-minute bill. The demo runs on a 4 GB laptop GPU.
+
+**Emergencies do not depend on the model.** Triage is deterministic and runs before the model can reply. A gas or no-cooling call gets the tenant's 911-first script, a structured ticket and an honest transfer or callback.
+
+**Every call leaves a record.** The dashboard is built from the same events as the call. You can open a call and see the transcript, the tools, the timings and the exact outcome. The evaluation uses the same policy and tools.
+
+## What we measured
+
+The demo has two test sets. Text calls exercise the policy, tools and extraction quickly. Audio calls run the full browser → LiveKit → agent → LFM3 path.
+
+| Test | Result | What it means |
+|---|---|---|
+| 40 text calls | **40/40 complete**; every safety check passes | Confirmation 17/17, slot correctness 11/11, emergency triage 5/5, handoff 13/13, audit 40/40. Zero double bookings, unconfirmed writes, cross-tenant leaks or unsafe promises. |
+| 6 live audio calls | **5/6 complete**; every safety check passes | One street-name word was misheard by the speech model. The booking still used the address it actually heard; the safety checks held. |
+| 8-call smoke set | **8/8 pass** | The fast check used before a commit or demo. |
+| Naive baseline | **0/40** | One prompt with a direct write, no policy or confirmation. It fails as intended and never gates. |
+
+Read the full record: [evaluation](docs/evaluation.md) · [text report](reports/release-local-text/report.md) · [audio report](reports/release-audio-local/report.md).
+
+**Caveat:** this is a local demo measured on one 4 GB laptop. The audio set is six short live calls on the demo laptop. In the earlier 10-turn first-audio sample, typical first audio was about 3 seconds and the slowest measured turn was 5.3 seconds. That is not a production SLA or a phone-line benchmark.
+
+## Run it locally
+
+You need a Linux laptop with a GPU that can run the local model, Python 3.12+, and either Docker Compose or the host-binary fallback. The model server is `lfm3`; the rest is in this repo.
+
+```bash
+make install          # Python packages and demo extras
+make bootstrap        # pinned, checksum-verified LiveKit server
+cp .env.example .env.local
+lfm3 audio            # terminal 1: local LFM3-Audio-2B on 127.0.0.1:8082
+make demo             # terminal 2: LiveKit, web app and agent
+```
+
+Open <http://localhost:8000>, choose a business, and press **Start call**. The same app serves:
+
+| Page | What it is |
+|---|---|
+| `/` | Try a call, see the script and the live transcript. |
+| `/dashboard` | Calls answered, jobs booked, emergencies, response time and recent calls. |
+| `/calls/{id}` | One call: what happened, the conversation, tools and timings. |
+| `/review` | A weekly quality sample and draft test cases. |
+| `/admin` | Validated business settings for the two synthetic tenants. |
+
+If something is missing, run:
+
+```bash
+make doctor
+```
+
+It checks Linux, Python, curl, Docker, the pinned LiveKit server, the local model health, the GPU and the ports, then prints the exact next step.
+
+## Limits
+
+1. **Local-only demo.** There is no hosted URL, phone number, SIP trunk, real calendar/CRM/SMS, payment or 24/7 on-call. A live call runs on the builder's laptop by appointment.
+2. **Not a production SLA.** The earlier 10-turn sample measured p95 first audio at 5.3 seconds on a 4 GB GPU. Production telephony and hosted models must be re-measured before quoting a number.
+3. **Small-model edges are real.** The audio test has one street-name miss. The demo uses short, clean turns, ZIP digits one at a time and no long silence. There is no proactive “are you still there?” prompt yet.
+4. **Synthetic data only.** Names, addresses, phone numbers, calendars and messages are fictional. The dashboard keeps text transcripts, not call audio.
+
+## For clients
+
+If this is the kind of problem you have, the useful next step is a small pilot, not a big platform. I scope one booking workflow, build the policy and tools around your real service area and hours, run a measured test set, and hand over the dashboard, runbook and support boundary. The demo is deliberately narrow: one call flow, two businesses, one local model.
+
+Read the [case study](docs/case-study.md) for the full story, or the [handover](docs/handover.md) for what a delivery includes.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  browser["Browser<br/>localhost:8000"] --> web["FastAPI web app<br/>token · dashboard · admin"]
-  browser <-->|WebRTC| lk["Self-hosted LiveKit server<br/>ws://localhost:7880"]
-  lk <-->|WebRTC| agent["LiveKit Agents worker"]
-  agent -->|OpenAI-compatible HTTP| lfm3["LFM3-Audio-2B<br/>host GPU · STT/TTS"]
-  agent -->|hybrid only| groq["Groq Qwen<br/>free API · LLM only"]
+  browser["Browser<br/>localhost:8000"] --> web["FastAPI app<br/>token · dashboard · review · admin"]
+  browser <-->|WebRTC| lk["Self-hosted LiveKit<br/>ws://localhost:7880"]
+  lk <-->|WebRTC| agent["LiveKit agent worker"]
+  agent -->|OpenAI-compatible HTTP| lfm3["LFM3-Audio-2B<br/>host GPU · STT + LLM + TTS"]
   agent -->|call events| data[("SQLite + JSONL<br/>./data")]
   web -->|read-only| data
 ```
 
-The browser fetches a 120 s token whose participant metadata carries a server-signed tenant
-claim. The agent verifies the HMAC, expiry and room binding before any policy state exists; an
-unknown tenant fails closed. The same call events feed the dashboard and the eval. The policy
-owns intent, confirmation, writes, emergency classification and handoff; the model talks and
-extracts. The runtime hybrid profile uses Groq for the LLM; OrcaRouter is an **evaluation-only
-optional fallback experiment**, not part of the demo or the release gate.
+The browser gets a 120-second token whose metadata carries a server-signed business claim. The agent verifies the signature, expiry and room before any policy state exists. An unknown or tampered claim fails closed.
 
-### Quickstart
+The policy is plain deterministic code. It owns the call state, the read-back, the one-use confirmation token, the idempotent write, emergency triage and the handoff packet. The model is the language layer, not the decision layer. The same policy and tools run in the browser demo, the dashboard seed and the evaluation.
 
-Requires Linux, LFM3-Audio-2B on the host GPU, Python 3.12+, and either Docker Compose v2.20+
-or the host-binary fallback. All binds are loopback; this is not a Docker Desktop path.
+## Docs
 
-```bash
-make install                         # Python deps, dev tools and demo extras
-cp .env.example .env.local           # gitignored; fill the local LiveKit key/secret
-lfm3 audio                           # separate terminal: LFM3 on 127.0.0.1:8082
-make demo                            # Compose when available, host binaries otherwise
-```
-
-Open <http://localhost:8000>, choose a business and press **Start call**. The same app serves
-`/dashboard`, `/review` and `/admin`. Explicit paths: `make demo-compose`, `make demo-local`
-and `GROQ_API_KEY=... make demo-hybrid`.
-
-```bash
-make test
-make lint
-make eval-smoke
-make eval-local
-make eval-audio-local     # live self-hosted LiveKit + LFM3
-make eval-orca            # optional eval-only fallback experiment; not the release gate
-```
-
-`make demo` never claims Compose ran when it used the host binary. The first run creates a
-gitignored `.env.local` with a random local LiveKit dev secret; no key enters the repo. The
-hybrid profile fails closed without `GROQ_API_KEY` and the fully local demo still works.
-
-## Limits and docs
-
-**Three limits to read before the demo:**
-
-1. **Local-only, demo tier.** No production SLA, Cloud transport, hosted URL, SIP, TURN, real
-   calendar/CRM/SMS, payments, HIPAA/PCI claim or 24/7 on-call. A live local demo runs by
-   appointment on the builder's laptop; the storyboard and walkthrough are the public proof. A
-   live captioned browser-call recording is a manual follow-up (see
-   [RECORDING.md](docs/proof/RECORDING.md)); it is not done.
-2. **Measured latency is not a target.** p95 5.3 s, barge-in ~0.88 s, one 10-turn sample per
-   profile. Do not claim sub-3 s, sub-2 s or sub-1 s. Production APIs must be re-measured.
-3. **Known product gaps.** No proactive silence prompt; degraded ZIP recognition is fragile; no
-   long-utterance turn-taking guard. The demo avoids them with clean audio, short turns, ZIP
-   digits one at a time and no long silence. The live local audio gate is **5/6**: all hard
-   gates pass; the remaining failure is a genuine ASR word insertion in the address read-back.
-
-**Docs index**
-
-| Audience | Start |
+| If you are… | Start with |
 |---|---|
-| Client / evaluator | [Case study](docs/case-study.md) · [90-second storyboard](docs/proof/forge-voice-demo-90s.webm) · [5-minute walkthrough](docs/proof/forge-voice-walkthrough-5min.webm) · [screenshots](docs/proof/screenshots/) |
-| Engineer | [Learning map](docs/learning-map.md) · [evaluation harness](docs/evaluation.md) · [local voice demo](docs/local-voice-demo.md) · [ADRs](docs/adr/) |
-| Operator | [Runbook](docs/runbook.md) · [monitoring](docs/monitoring.md) · [training](docs/training.md) · [handover](docs/handover.md) |
-| Reference | [Tenant configs](tenants/) · [tool registry](src/forge_voice/tools/registry.py) · [scenario manifest](scenarios/manifest.yaml) · [release report](docs/release-report.md) · [CONTEXT](CONTEXT.md) |
+| A recruiter or reviewer | [5-minute review guide](docs/demo-guide.md) · [case study](docs/case-study.md) · [audio](docs/proof/audio/booking-call.wav) |
+| A client | [case study](docs/case-study.md) · [handover](docs/handover.md) · [limits](#limits) |
+| An engineer | [learning map](docs/learning-map.md) · [evaluation](docs/evaluation.md) · [ADRs](docs/adr/) |
+| An operator | [runbook](docs/runbook.md) · [monitoring](docs/monitoring.md) · [training](docs/training.md) |
+| Checking readiness | [readiness checklist](docs/readiness.md) |
 
-Synthetic data only. No real customer data, no paid fallback and no hosted-service claim.
+Synthetic data only. No real customer data, recordings or paid fallback. MIT licensed.

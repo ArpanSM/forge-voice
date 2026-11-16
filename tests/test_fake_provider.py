@@ -90,7 +90,7 @@ def test_build_provider_returns_fake_for_fake_profile() -> None:
     assert provider.complete(_request()).provider == "fake"
 
 
-@pytest.mark.parametrize("profile", ["lfm3", "groq"])
+@pytest.mark.parametrize("profile", ["lfm3"])
 def test_build_provider_requires_injected_transport_for_network_profiles(profile: str) -> None:
     with pytest.raises(ProviderNotConfiguredError, match=profile):
         build_provider(

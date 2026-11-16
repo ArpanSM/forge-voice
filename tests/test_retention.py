@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -15,7 +14,7 @@ NOW = datetime(2026, 11, 7, 12, 0, tzinfo=UTC)
 def _touch(path: Path, *, days_old: float) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("synthetic\n", encoding="utf-8")
-    timestamp = time.time() - days_old * 86400
+    timestamp = NOW.timestamp() - days_old * 86400
     os.utime(path, (timestamp, timestamp))
     return path
 
@@ -99,6 +98,7 @@ def test_dashboard_startup_runs_the_raw_retention_job(tmp_path: Path, monkeypatc
         root=tmp_path,
         profile="local",
         seed=True,
+        seed_mode="eval",
         now=lambda: NOW,
     )
 

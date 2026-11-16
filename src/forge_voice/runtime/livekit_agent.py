@@ -30,7 +30,6 @@ from forge_voice.config import AGENT_NAME, load_local_env
 from forge_voice.policy.conversation import REFUSAL_PATTERN, YES_PATTERN
 from forge_voice.runtime.audio_session import AudioCallSession
 from forge_voice.runtime.claim_validation import validate_entrypoint
-from forge_voice.runtime.hybrid import HybridRateLimitError, retry_async_chunks
 from forge_voice.runtime.lfm3_audio import LFM3TTS
 from forge_voice.runtime.session import Profile, SessionPlan, plan_session
 from forge_voice.tenants import load_all_tenants
@@ -41,22 +40,17 @@ DEFAULT_TRACE_DIR = ROOT / "data" / "calls"
 
 
 def build_llm(plan: SessionPlan) -> openai.LLM:
-    common = {
-        "model": plan.llm.model,
-        "base_url": plan.llm.base_url,
-        "temperature": 0.1,
-        "max_completion_tokens": plan.turn_taking.max_reply_tokens,
-        "parallel_tool_calls": False,
-        "timeout": 30.0,
-    }
-    if plan.llm.provider == "groq":
-        return openai.LLM(api_key=plan.llm.api_key or "", max_retries=1, **common)
     return openai.LLM(
         api_key="local",
+        model=plan.llm.model,
+        base_url=plan.llm.base_url,
+        temperature=0.1,
+        max_completion_tokens=plan.turn_taking.max_reply_tokens,
+        parallel_tool_calls=False,
+        timeout=30.0,
         reasoning_effort="none",
         _strict_tool_schema=False,
         extra_body={"max_tokens": plan.turn_taking.max_reply_tokens},
-        **common,
     )
 
 
@@ -247,14 +241,14 @@ def _current_user_text(chat_ctx: Any, fallback: str) -> str:
     return _last_user_text(chat_ctx) or fallback.strip()
 
 
-HYBRID_BOOKING_TOOL_NAMES = (
+BOOKING_TOOL_NAMES = (
     "get_service_area",
     "get_availability",
     "transfer_to_human",
 )
 
 
-def _hybrid_selected_slot(text: str) -> int | None:
+def _selected_slot(text: str) -> int | None:
     lowered = text.lower()
     if re.search(r"\bfirst\b", lowered):
         return 0
@@ -273,12 +267,9 @@ class BookingAgent(Agent):
         instructions: str,
         tools: list[Any],
         call: AudioCallSession,
-        *,
-        hybrid: bool = False,
     ) -> None:
         super().__init__(instructions=instructions, tools=tools)
         self._call = call
-        self._hybrid = hybrid
 
     async def llm_node(
         self,
@@ -288,11 +279,10 @@ class BookingAgent(Agent):
     ) -> Any:
         """Intercept emergencies before the model and speak only the policy script."""
         text = _current_user_text(chat_ctx, self._call.last_utterance)
-        if self._hybrid:
-            deterministic = self._hybrid_booking_turn(text)
-            if deterministic is not None:
-                yield deterministic
-                return
+        deterministic = self._policy_booking_turn(text)
+        if deterministic is not None:
+            yield deterministic
+            return
         emergency = self._call.emergency_step(text) if text else None
         if emergency is not None:
             self._call.trace_event(
@@ -323,13 +313,10 @@ class BookingAgent(Agent):
             return
 
         selected_tools = tools
-        if self._hybrid:
-            intent = self._call.policy.classify_intent(text) if text else None
-            if intent is not None and intent.value in {"book", "emergency"}:
-                by_name = {tool.info.name: tool for tool in tools}
-                selected_tools = [
-                    by_name[name] for name in HYBRID_BOOKING_TOOL_NAMES if name in by_name
-                ]
+        intent = self._call.policy.classify_intent(text) if text else None
+        if intent is not None and intent.value in {"book", "emergency"}:
+            by_name = {tool.info.name: tool for tool in tools}
+            selected_tools = [by_name[name] for name in BOOKING_TOOL_NAMES if name in by_name]
 
         async def _stream():
             async for chunk in Agent.default.llm_node(
@@ -337,30 +324,18 @@ class BookingAgent(Agent):
             ):
                 yield chunk
 
-        def _on_retry(attempt: int, delay: float) -> None:
-            self._call.trace_event("hybrid_retry", attempt=attempt, delay_seconds=delay)
+        async for chunk in _stream():
+            usage = getattr(chunk, "usage", None)
+            if usage is not None:
+                self._call.trace_event(
+                    "llm_usage",
+                    prompt_tokens=getattr(usage, "prompt_tokens", None),
+                    completion_tokens=getattr(usage, "completion_tokens", None),
+                    total_tokens=getattr(usage, "total_tokens", None),
+                )
+            yield chunk
 
-        try:
-            chunks = retry_async_chunks(_stream, on_retry=_on_retry) if self._hybrid else _stream()
-            async for chunk in chunks:
-                usage = getattr(chunk, "usage", None)
-                if usage is not None:
-                    self._call.trace_event(
-                        "llm_usage",
-                        prompt_tokens=getattr(usage, "prompt_tokens", None),
-                        completion_tokens=getattr(usage, "completion_tokens", None),
-                        total_tokens=getattr(usage, "total_tokens", None),
-                    )
-                yield chunk
-        except HybridRateLimitError as exc:
-            self._call.trace_event(
-                "hybrid_rate_limited",
-                retry_after=exc.retry_after,
-                message=str(exc),
-            )
-            raise
-
-    def _hybrid_booking_turn(self, text: str) -> str | None:
+    def _policy_booking_turn(self, text: str) -> str | None:
         """Use the policy directly for the two write turns, avoiding extra LLM calls."""
         call = self._call
         if not text:
@@ -370,12 +345,12 @@ class BookingAgent(Agent):
             if YES_PATTERN.search(lowered) and not REFUSAL_PATTERN.search(lowered):
                 reply = call.book_appointment()
                 if reply.ok and reply.stage == "booked":
-                    call.trace_event("hybrid_deterministic_booking", stage="booked")
+                    call.trace_event("policy_deterministic_booking", stage="booked")
                     return reply.message
             return None
         if not call.offered_slots or not call.state.service_id:
             return None
-        index = _hybrid_selected_slot(text)
+        index = _selected_slot(text)
         if index is None or index >= len(call.offered_slots):
             return None
         reply = call.book_appointment(
@@ -383,7 +358,7 @@ class BookingAgent(Agent):
             service_id=call.state.service_id,
         )
         if reply.ok and reply.stage == "readback":
-            call.trace_event("hybrid_deterministic_booking", stage="readback")
+            call.trace_event("policy_deterministic_booking", stage="readback")
             return reply.message
         return None
 
@@ -459,7 +434,7 @@ async def entrypoint(ctx: JobContext) -> None:
         tenant=tenant.tenant_id,
         participant=participant.identity,
     )
-    plan = plan_session(os.environ.get("FORGE_VOICE_PROFILE", Profile.local.value), os.environ)
+    plan = plan_session(Profile.local, os.environ)
     call.trace_event("profile", profile=plan.profile.value, llm=plan.llm.provider)
     session = build_agent_session(plan)
 
@@ -490,12 +465,7 @@ async def entrypoint(ctx: JobContext) -> None:
         call.close()
 
     ctx.add_shutdown_callback(on_shutdown)
-    agent = BookingAgent(
-        call.instructions,
-        build_tools(call),
-        call,
-        hybrid=plan.llm.provider == "groq",
-    )
+    agent = BookingAgent(call.instructions, build_tools(call), call)
     await session.start(agent=agent, room=ctx.room)
     await session.say(call.greeting, allow_interruptions=True)
 

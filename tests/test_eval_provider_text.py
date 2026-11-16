@@ -31,7 +31,7 @@ def _interpreter(text: str, *, tenants=None) -> ProviderTextInterpreter:
     )
 
 
-def test_provider_text_interpreter_extracts_intent_and_entities() -> None:
+def test_provider_text_interpreter_fills_missing_entities() -> None:
     interpreter = _interpreter(
         '{"intent":"book","service_id":"drain_cleaning","name":"Sam Rivera",'
         '"phone":"+14155550101","address_line1":"12 Alder Street","city":"San Francisco",'
@@ -43,7 +43,7 @@ def test_provider_text_interpreter_extracts_intent_and_entities() -> None:
     facts = interpreter.extract(
         scenario_id="text_book_01",
         tenant=tenant,
-        turns=["I need a drain cleaning."],
+        turns=["I need a drain cleaning. My name is Sam Rivera, 12 Alder Street, 94107."],
         caller_phone="+14155550101",
         now=NOW,
     )
@@ -53,24 +53,60 @@ def test_provider_text_interpreter_extracts_intent_and_entities() -> None:
     assert facts.name == "Sam Rivera"
     assert facts.address is not None
     assert facts.address.zip == "94107"
-    assert facts.preferred_day.isoformat() == "2026-11-09"
 
 
-def test_provider_text_prefetch_batches_and_caches() -> None:
-    batch = (
-        '{"results":['
-        '{"id":0,"intent":"book","service_id":"drain_cleaning","name":"Sam Rivera",'
-        '"phone":"+14155550101","address_line1":"12 Alder Street","zip":"94107"},'
-        '{"id":1,"intent":"booking","service_id":"ac_repair","name":"Priya Shah",'
-        '"phone":"+14085550101","address_line1":"88 Meridian Way","zip":"95125"}'
-        "]}"
+def test_rules_win_over_model_values() -> None:
+    interpreter = _interpreter(
+        '{"intent":"human","service_id":"ac_repair","name":"Wrong Name",'
+        '"phone":"+19999999999","address_line1":"99 Wrong Street","city":"San Jose",'
+        '"state":"CA","zip":"00000","wants_human":true}'
     )
-    provider = FakeProvider([ProviderResponse(text=batch)])
+    tenant = interpreter.tenants["harborlight"]
+    turns = ["I need a drain cleaning at 12 Alder Street, 94107."]
+
+    facts = interpreter.extract(
+        scenario_id="text_rules_win",
+        tenant=tenant,
+        turns=turns,
+        caller_phone="+14155550101",
+        now=NOW,
+    )
+
+    assert facts.intent == "book"
+    assert facts.service_id == "drain_cleaning"
+    assert facts.address is not None
+    assert facts.address.zip == "94107"
+    assert facts.phone == "+14155550101"
+    assert facts.wants_human is False
+
+
+def test_model_cannot_turn_a_booking_into_a_handoff() -> None:
+    interpreter = _interpreter('{"intent":"book","wants_human":true}')
+    tenant = interpreter.tenants["harborlight"]
+
+    facts = interpreter.extract(
+        scenario_id="text_book_01",
+        tenant=tenant,
+        turns=["I need a drain cleaning.", "Yes, book it."],
+        caller_phone="+14155550101",
+        now=NOW,
+    )
+
+    assert facts.intent == "book"
+    assert facts.wants_human is False
+
+
+def test_provider_text_prefetch_caches_each_case() -> None:
+    provider = FakeProvider(
+        [
+            ProviderResponse(text='{"intent":"book","service_id":"drain_cleaning"}'),
+            ProviderResponse(text='{"intent":"book","service_id":"ac_repair"}'),
+        ]
+    )
     interpreter = ProviderTextInterpreter(
         provider=provider,
         tenants=load_all_tenants(ROOT / "tenants"),
         model="fake-text",
-        min_interval_seconds=0.001,
     )
     tenants = interpreter.tenants
     cases = [
@@ -92,7 +128,7 @@ def test_provider_text_prefetch_batches_and_caches() -> None:
 
     interpreter.prefetch(cases)
 
-    assert len(provider.calls) == 1
+    assert len(provider.calls) == 2
     first = interpreter.extract(
         scenario_id="text_book_01",
         tenant=tenants["harborlight"],
@@ -107,11 +143,9 @@ def test_provider_text_prefetch_batches_and_caches() -> None:
         caller_phone="+14085550101",
         now=NOW,
     )
-    assert first.name == "Sam Rivera"
-    assert first.intent == "book"
+    assert first.service_id == "drain_cleaning"
     assert second.service_id == "ac_repair"
-    assert second.intent == "book"
-    assert len(provider.calls) == 1
+    assert len(provider.calls) == 2
 
 
 def test_provider_text_interpreter_rejects_unusable_json() -> None:
@@ -127,34 +161,14 @@ def test_provider_text_interpreter_rejects_unusable_json() -> None:
         )
 
 
-def test_hybrid_text_interpreter_fails_closed_without_a_key() -> None:
-    with pytest.raises(TextProviderError, match="GROQ_API_KEY"):
-        build_text_interpreter(ROOT, "hybrid", {})
-
-
-def test_hybrid_text_interpreter_can_use_the_orcarouter_override() -> None:
-    interpreter = build_text_interpreter(
-        ROOT,
-        "hybrid",
-        {
-            "EVAL_LLM_PROVIDER": "orcarouter",
-            "ORCAROUTER_API_KEY": "test-orca-key",
-        },
-    )
-
-    assert interpreter.model == "deepseek/deepseek-v4.1-flash-free"
-    assert interpreter.provider.name == "orcarouter"
-    assert interpreter.min_interval_seconds >= 6.0
-
-
-def test_orcarouter_override_fails_closed_without_its_key() -> None:
-    with pytest.raises(TextProviderError, match="ORCAROUTER_API_KEY"):
-        build_text_interpreter(ROOT, "hybrid", {"EVAL_LLM_PROVIDER": "orcarouter"})
+def test_non_local_profile_fails_closed() -> None:
+    with pytest.raises(TextProviderError, match="local LFM3"):
+        build_text_interpreter(ROOT, "cloud", {})
 
 
 def test_unknown_provider_override_fails_closed() -> None:
     with pytest.raises(TextProviderError, match="unsupported"):
-        build_text_interpreter(ROOT, "hybrid", {"EVAL_LLM_PROVIDER": "not-a-provider"})
+        build_text_interpreter(ROOT, "local", {"EVAL_LLM_PROVIDER": "not-a-provider"})
 
 
 def test_local_text_interpreter_fails_closed_when_lfm3_is_unhealthy(

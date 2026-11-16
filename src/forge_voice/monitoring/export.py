@@ -64,7 +64,6 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Export a static dashboard sample")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
-    parser.add_argument("--profile", choices=("local", "hybrid"), default="local")
     parser.add_argument(
         "--output",
         type=Path,
@@ -76,7 +75,7 @@ def main(argv: list[str] | None = None) -> None:
     service = MonitoringService(
         data_dir=args.data_dir,
         root=args.root,
-        profile=args.profile,
+        profile="local",
         now=(lambda: now) if now else None,
     )
     path = export_dashboard(service, args.output, generated_at=now)

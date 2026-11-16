@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Local-only images for the forge-voice Compose stack. No secrets are baked in;
-# LiveKit keys, the optional Groq key and profile flags arrive from .env.local.
+# LiveKit keys and local settings arrive from .env.local.
 
 FROM python:3.12-slim AS base
 ARG FORGE_UID=1000

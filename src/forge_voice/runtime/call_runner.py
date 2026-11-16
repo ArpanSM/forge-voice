@@ -108,6 +108,7 @@ class CallRunner:
         *,
         prepare: Callable[[SQLiteAdapter], None] | None = None,
         facts: CallerFacts | None = None,
+        store: SQLiteAdapter | None = None,
     ) -> CallResult:
         if isinstance(scenario, TextScenario):
             scenario = CallScenario.from_text_scenario(scenario)
@@ -117,9 +118,10 @@ class CallRunner:
 
         now = scenario.now or self._now
         clock = FixedClock(now)
-        store = SQLiteAdapter(":memory:")
-        for data in self._seeds.values():
-            store.seed(data)
+        if store is None:
+            store = SQLiteAdapter(":memory:")
+            for data in self._seeds.values():
+                store.seed(data)
         if prepare is not None:
             prepare(store)
         outbox = Outbox(self._outbox_path)

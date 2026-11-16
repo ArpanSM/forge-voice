@@ -22,7 +22,6 @@ if [[ ! -f "$FILE" ]]; then
 LIVEKIT_URL=ws://localhost:7880
 LIVEKIT_API_KEY=devkey
 LIVEKIT_API_SECRET=$(new_secret)
-FORGE_VOICE_PROFILE=local
 EOF
   chmod 0600 "$FILE"
   exit 0

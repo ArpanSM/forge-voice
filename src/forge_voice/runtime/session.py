@@ -1,7 +1,9 @@
-"""Pure session plan for the fully local and hybrid voice profiles.
+"""The single local voice session plan.
 
-The plan is the seam the worker builds from. It names every endpoint and model before
-any LiveKit object exists, so the no-Cloud, no-paid-provider boundary is testable offline.
+One model runs the whole language path: LFM3-Audio-2B handles speech-to-text, the
+conversation and tool calls, and text-to-speech. The plan names every endpoint before
+any LiveKit object exists, so the "one local model, no external API" promise is
+testable offline.
 """
 
 from __future__ import annotations
@@ -15,19 +17,16 @@ from pydantic import Field
 from forge_voice.models import StrictModel
 
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "host.docker.internal"})
-GROQ_BASE_URL = "https://api.groq.com/openai/v1"
-GROQ_MODEL = "qwen/qwen3.8-27b"
 LFM3_MODEL = "lfm3-audio-2b"
 DEFAULT_LFM3_BASE_URL = "http://127.0.0.1:8082"
 
 
 class SessionPlanningError(ValueError):
-    """A profile is unknown, incomplete or points at a disallowed endpoint."""
+    """The profile is unknown, incomplete or points at a non-local endpoint."""
 
 
 class Profile(StrEnum):
     local = "local"
-    hybrid = "hybrid"
 
 
 class EndpointPlan(StrictModel):
@@ -81,41 +80,30 @@ def _require_local_base(base_url: str) -> None:
         )
 
 
-def plan_session(profile: Profile | str, env: Mapping[str, str] | None = None) -> SessionPlan:
+def plan_session(
+    profile: Profile | str = Profile.local,
+    env: Mapping[str, str] | None = None,
+) -> SessionPlan:
     values = dict(env or {})
     try:
         selected = Profile(profile)
     except ValueError as exc:
         raise SessionPlanningError(
-            f"unknown profile {profile!r}; expected one of {[p.value for p in Profile]}"
+            f"unknown profile {profile!r}; expected {Profile.local.value!r}"
         ) from exc
 
     base_url = _lfm3_base(values)
     _require_local_base(base_url)
     language = values.get("LFM3_LANG", "en")
     voice = values.get("LFM3_TTS_VOICE", "female")
-    tts = EndpointPlan(provider="lfm3", base_url=base_url, model=LFM3_MODEL)
-    stt = EndpointPlan(provider="lfm3", base_url=base_url, model=LFM3_MODEL)
-
-    if selected is Profile.local:
-        llm = EndpointPlan(
-            provider="lfm3",
-            base_url=f"{base_url}/v1",
-            model=values.get("LFM3_AUDIO_MODEL", LFM3_MODEL),
-        )
-    else:
-        groq_key = values.get("GROQ_API_KEY", "").strip()
-        if not groq_key:
-            raise SessionPlanningError(
-                "the hybrid profile requires GROQ_API_KEY; use make demo for the local profile"
-            )
-        llm = EndpointPlan(
-            provider="groq",
-            base_url=GROQ_BASE_URL,
-            model=values.get("GROQ_MODEL", GROQ_MODEL),
-            api_key=groq_key,
-            api_key_env="GROQ_API_KEY",
-        )
+    model = values.get("LFM3_AUDIO_MODEL", LFM3_MODEL)
+    tts = EndpointPlan(provider="lfm3", base_url=base_url, model=model)
+    stt = EndpointPlan(provider="lfm3", base_url=base_url, model=model)
+    llm = EndpointPlan(
+        provider="lfm3",
+        base_url=f"{base_url}/v1",
+        model=model,
+    )
 
     return SessionPlan(
         profile=selected,

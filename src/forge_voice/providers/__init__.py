@@ -1,4 +1,4 @@
-"""Provider seam: offline fake plus LFM3/Groq-compatible adapters."""
+"""Provider seam: offline fake plus the local LFM3 adapter."""
 
 from forge_voice.providers.base import (
     ChatMessage,

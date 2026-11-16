@@ -13,9 +13,9 @@ monitoring. Hosted demos and real integrations add cost and hide failure modes.
 ## Decision
 
 The first slice runs fully locally with a self-hosted LiveKit server, a host-GPU
-LFM3-Audio-2B model and synthetic SQLite/file adapters. `make demo` is the local profile;
-`make demo-hybrid` is the only approved external path and may call Groq for the LLM only.
-There is no Cloud transport, hosted URL, SIP, real calendar/CRM/SMS or paid fallback.
+LFM3-Audio-2B model and synthetic SQLite/file adapters. The same local model handles
+speech-to-text, the conversation and text-to-speech. There is no Cloud transport, hosted
+URL, SIP, real calendar/CRM/SMS or paid fallback.
 
 Unit tests never use the network. Deterministic fixtures and `FakeProvider` stand in for
 transport and model calls.

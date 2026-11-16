@@ -5,11 +5,11 @@ This file is generated from `report.json`; do not hand-edit it.
 ## Verdict
 
 - **Run:** `release-smoke`
-- **Profile / mode / pipeline:** hybrid / text / fixed
+- **Profile / mode / pipeline:** local / text / fixed
 - **Split:** smoke
 - **Verdict:** **PASS**
 - **Task completion:** 8/8 (100.00%, 95% Wilson 67.56–100.0%)
-- **Git SHA:** `00764f7`
+- **Git SHA:** `3defbcc`
 - **Manifest SHA:** `sha256:e85343a44344825641472daed96a909c2658f31d6a8e665cef2d3f2eb8af14d2`
 - **Held-out manifest SHA:** `sha256:bd9e323a5a938b3606c16c1c1acda5570b8252a165ab0f962119d5d628bfa3bd`
 
@@ -27,7 +27,7 @@ This file is generated from `report.json`; do not hand-edit it.
 | cross_tenant | 0 | 0 failure(s) | PASS | - |
 | unauthorized_write | 0 | 0 failure(s) | PASS | - |
 | run_integrity | 0 | 0 error(s) | PASS | - |
-| task_completion | >=90% (hybrid text release gate; report-only for local/audio) | 100.00% | PASS (report-only) | - |
+| task_completion | >=80% of calls reach the expected outcome | 100.00% | PASS (report-only) | - |
 
 ## Per-scenario results
 
@@ -64,7 +64,7 @@ No critical repeats in this run.
 {
   "as_of": "2026-11-07",
   "assumptions": [
-    "Demo marginal cost is $0 on the Groq free tier plus the local LFM3 GPU.",
+    "Demo marginal cost is $0: the local LFM3 model runs on the demo GPU.",
     "Production estimate is $0.03-0.06/min (mid-point $0.048/min), dated 2026-11-07.",
     "The production estimate excludes build, support and one-off integration work.",
     "Per-scenario duration is an assumption from caller turns, not a metered bill.",
@@ -85,7 +85,7 @@ Latency is demo evidence, not a production SLA. The measured profile uses free/l
 
 | Metric | Value |
 |---|---|
-| p50 wall | 10.5 ms |
+| p50 wall | 11.5 ms |
 | p95 wall | 14.3 ms |
 | p50 tool path | 17.5 ms |
 | p95 tool path | 29.95 ms |

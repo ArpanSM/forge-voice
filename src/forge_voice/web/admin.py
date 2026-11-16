@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Validating tenant YAML editor served by the local FastAPI app.
 
 The admin page edits exactly ``tenants/<slug>.yaml``. It validates the whole document
@@ -232,12 +233,39 @@ def render_admin_page(
             f"<pre>{html.escape(error)}</pre></div>"
         )
     current = configs[slug]
+    services = ", ".join(service.name for service in current.services)
+    coverage = ", ".join(current.service_area.zip_allowlist[:10])
+    if len(current.service_area.zip_allowlist) > 10:
+        coverage += f" (+{len(current.service_area.zip_allowlist) - 10} more)"
+    target = current.handoff.targets[0]
+    hours = ", ".join(
+        f"{day[:3].title()} {ranges[0]}"
+        for day, ranges in (
+            ("Monday", current.business_hours.monday),
+            ("Tuesday", current.business_hours.tuesday),
+            ("Wednesday", current.business_hours.wednesday),
+            ("Thursday", current.business_hours.thursday),
+            ("Friday", current.business_hours.friday),
+        )
+        if ranges
+    )
+    summary = (
+        f"<div class='summary'>"
+        f"<div><span>Business</span><strong>{html.escape(current.display_name)}</strong></div>"
+        f"<div><span>Services</span><strong>{html.escape(services)}</strong></div>"
+        f"<div><span>Coverage</span><strong>{html.escape(coverage)}</strong></div>"
+        f"<div><span>Business hours</span><strong>{html.escape(hours)}</strong></div>"
+        f"<div><span>Human handoff</span><strong>"
+        f"{html.escape(target.name)} · {html.escape(target.phone)}</strong></div>"
+        f"</div>"
+    )
     return (
         _ADMIN_PAGE.replace("__TENANT_LINKS__", links)
         .replace("__CURRENT_TENANT__", html.escape(current.display_name))
         .replace("__CURRENT_SLUG__", html.escape(slug, quote=True))
         .replace("__YAML__", html.escape(yaml_text))
         .replace("__BANNER__", banner)
+        .replace("__SUMMARY__", summary)
     )
 
 
@@ -267,35 +295,43 @@ _ADMIN_PAGE = """<!doctype html>
     button { padding: 10px 16px; font: inherit; border-radius: 8px; cursor: pointer; }
     .hint { color: #777; }
     code { background: #8881; padding: 1px 5px; border-radius: 4px; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px; margin: 18px 0; align-items: start; }
+    .summary > div { border: 1px solid #8884; border-radius: 10px; padding: 12px 14px; }
+    .summary span { display: block; color: #777; font-size: .75rem; text-transform: uppercase;
+      letter-spacing: .05em; }
+    .summary strong { display: block; margin-top: 3px; }
+    h2 { margin: 22px 0 6px; }
   </style>
 </head>
 <body>
   <div class="top">
     <div>
-      <h1 style="margin:0">Tenant admin</h1>
+      <h1 style="margin:0">Business settings</h1>
       <p class="hint" style="margin:4px 0 0">Editing <strong>__CURRENT_TENANT__</strong>
-      · local only · validated before write</p>
+      · local only · changes apply to new calls</p>
     </div>
     <nav>__TENANT_LINKS__</nav>
   </div>
 
   __BANNER__
 
-  <p>Edit identity, persona and voice, hours and holidays, services and price ranges,
-  service area and ZIPs, transfer targets, calendar/CRM/SMS adapter endpoints, the
-  knowledge base and emergency rules. Advanced fields stay editable as YAML. This page
-  never changes code, the workflow graph or tenant ids; new tenants and services are
-  change requests.</p>
+  __SUMMARY__
+
+  <h2>Advanced configuration</h2>
+  <p class="hint">The fields below are the same validated config the agent loads: identity,
+  voice, hours, services and prices, service area, transfer targets, integrations and
+  emergency rules. Invalid YAML or an unknown field is rejected before the live config
+  changes. This page never edits code or creates a new business.</p>
 
   <form method="post" action="/admin/__CURRENT_SLUG__">
-    <textarea id="yaml" name="yaml" spellcheck="false" aria-label="Tenant YAML">__YAML__</textarea>
-    <p><button type="submit">Validate, save and reload</button>
-    <span class="hint">Invalid YAML or schema is rejected without touching the live
-    config.</span></p>
+    <textarea id="yaml" name="yaml" spellcheck="false" aria-label="Business configuration YAML">__YAML__</textarea>
+    <p><button type="submit">Validate and save</button>
+    <span class="hint">The change applies to new calls after it validates.</span></p>
   </form>
 
-  <p class="hint">Routes: <a href="/">browser demo</a> ·
-  <a href="/dashboard">dashboard</a> · <a href="/health">health</a></p>
+  <p class="hint">Routes: <a href="/">try a call</a> ·
+  <a href="/dashboard">call operations</a> · <a href="/health">health</a></p>
 </body>
 </html>
 """

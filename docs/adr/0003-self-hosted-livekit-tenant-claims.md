@@ -29,8 +29,7 @@ the LFM3-Audio-2B server runs on the GPU at `127.0.0.1:8082`.
   tenants, expired claims, over-120 s claims, wrong rooms and invalid signatures by shutting
   the job down. The browser cannot substitute another tenant's claim into a different room.
 - Use LFM3 OpenAI-compatible STT and a small streaming TTS adapter for the same host
-  service. The fully local profile keeps the LLM on LFM3; the hybrid profile swaps only the
-  LLM to Groq.
+  service. The same local model serves the conversation and tool calls.
 - Vendor the LiveKit browser client into `src/forge_voice/web/static/` so the page does
   not depend on a CDN. `make demo` therefore needs no network after bootstrap.
 

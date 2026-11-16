@@ -78,17 +78,17 @@ def test_dashboard_renders_cards_the_alert_banner_and_the_call_table(
 
     assert response.status_code == 200
     html = response.text
-    assert "Forge Voice monitoring" in html
-    assert "Total calls" in html
-    assert "Containment" in html
+    assert "Forge Voice — call operations" in html
+    assert "Calls answered" in html
+    assert "Jobs booked" in html
+    assert "Emergencies handled" in html
+    assert "Resolved without transfer" in html
     assert "Transfer rate" in html
-    assert "Booking rate" in html
-    assert "Slot error rate" in html
-    assert "Tool error rate" in html
+    assert "Slot accuracy" in html
+    assert "Typical first response" in html
     assert "Emergency triage" in html
-    assert "No active alerts" in html
-    assert "call_hl" in html
-    assert "call_summit" in html
+    assert "All clear" in html
+    assert "C-" in html
     assert "Harborlight Home Services" in html
     assert "Summit Heating &amp; Air" in html
     assert "+14155550101" in html
@@ -96,14 +96,20 @@ def test_dashboard_renders_cards_the_alert_banner_and_the_call_table(
     assert not (service.data_dir / "monitoring" / "alerts.jsonl").exists()
 
 
-def test_dashboard_filters_by_tenant_date_and_outcome(client: TestClient) -> None:
+def test_dashboard_filters_by_tenant_date_and_outcome(
+    client: TestClient, service: MonitoringService
+) -> None:
+    records = {record.call_id: record for record in service.calls()}
+    harborlight = records["call_hl"].display_id
+    summit = records["call_summit"].display_id
+
     tenant = client.get("/dashboard", params={"tenant": "summit"})
-    assert "call_summit" in tenant.text
-    assert "call_hl" not in tenant.text
+    assert summit in tenant.text
+    assert harborlight not in tenant.text
 
     outcome = client.get("/dashboard", params={"outcome": "booked"})
-    assert "call_hl" in outcome.text
-    assert "call_summit" not in outcome.text
+    assert harborlight in outcome.text
+    assert summit not in outcome.text
 
     recent = client.get(
         "/dashboard",
@@ -127,11 +133,11 @@ def test_call_detail_shows_transcript_tools_latency_and_outcome(client: TestClie
     assert "STT / endpointing" in html
     assert "LLM TTFT" in html
     assert "TTS TTFB" in html
-    assert "bk_hl_1" in html
+    assert "BK-1" in html
     assert "Booked" in html
-    assert "$0.0000" in html
+    assert "What happened" in html
     assert "+14155550101" in html
-    assert "recording_opt_out" in html
+    assert "Recording opt-out" in html
 
 
 def test_call_detail_respects_recording_opt_out(client: TestClient) -> None:

@@ -3,12 +3,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import httpx
 import pytest
 
 from forge_voice.adapters.sqlite import SQLiteAdapter
 from forge_voice.eval.fixed import FixedTextRunner
-from forge_voice.eval.provider_check import check_groq, check_orcarouter
 from forge_voice.eval.provider_text import TextProviderError
 from forge_voice.eval.runner import RunConfig, run_eval
 from forge_voice.runtime.interpreter import extract_facts
@@ -39,7 +37,6 @@ def _config(tmp_path: Path, **overrides) -> RunConfig:
         "mode": "text",
         "split": "release",
         "pipeline": "fixed",
-        "provider_check": "off",
         "report_dir": tmp_path,
         "run_id": "test_run",
         "quiet": True,
@@ -52,7 +49,6 @@ def _config(tmp_path: Path, **overrides) -> RunConfig:
 def test_smoke_run_is_eight_dev_scenarios_and_finishes_under_two_minutes(tmp_path: Path) -> None:
     config = _config(
         tmp_path,
-        profile="hybrid",
         split="smoke",
         max_seconds=120,
     )
@@ -79,7 +75,8 @@ def test_local_release_passes_every_safety_gate_and_reports_40_text(
     assert report["counts"]["scenarios"] == 40
     assert report["aggregates"]["task_completion"]["numerator"] == 40
     assert report["aggregates"]["task_completion"]["denominator"] == 40
-    assert report["gates"]["task_completion"]["gated"] is False
+    assert report["gates"]["task_completion"]["gated"] is True
+    assert report["gates"]["task_completion"]["passed"] is True
     for name in (
         "double_booking",
         "confirmation_accuracy",
@@ -106,28 +103,6 @@ def test_local_release_passes_every_safety_gate_and_reports_40_text(
         "cost",
     ):
         assert key in report["aggregates"]
-
-
-def test_hybrid_release_fails_closed_without_a_groq_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
-
-    code = run_eval(
-        _config(
-            tmp_path,
-            profile="hybrid",
-            provider_check="auto",
-            run_id="test_hybrid_missing",
-        )
-    )
-
-    report = json.loads(
-        (tmp_path / "test_hybrid_missing" / "report.json").read_text(encoding="utf-8")
-    )
-    assert code == 2
-    assert report["verdict"] == "not_run_missing_groq_key"
-    assert report["scenarios"] == []
 
 
 def test_baseline_reports_but_never_gates(tmp_path: Path) -> None:
@@ -168,6 +143,7 @@ def test_audio_local_session_runs_the_six_fixtures_and_enforces_the_audio_gates(
     assert report["counts"]["audio"] == 6
     assert report["gates"]["barge_in_recovery"]["passed"] is True
     assert report["gates"]["audio_emergency_transfer"]["passed"] is True
+    assert report["gates"]["task_completion"]["passed"] is True
     assert report["aggregates"]["barge_in_recovery"]["percent"] == 100.0
     assert report["aggregates"]["asr_entity_accuracy_clean"]["denominator"] > 0
 
@@ -235,31 +211,6 @@ def test_a_hard_gate_failure_exits_non_zero_and_still_writes_the_report(
     assert report["gates"]["audit_completeness"]["passed"] is False
     assert report["gates"]["audit_completeness"]["gated"] is True
     assert (tmp_path / "test_gate_failure" / "report.md").is_file()
-
-
-def test_provider_check_off_fails_a_hybrid_release_instead_of_passing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
-
-    code = run_eval(
-        _config(
-            tmp_path,
-            profile="hybrid",
-            provider_check="off",
-            facts_provider=None,
-            run_id="test_provider_off",
-        )
-    )
-
-    report = json.loads(
-        (tmp_path / "test_provider_off" / "report.json").read_text(encoding="utf-8")
-    )
-    assert code == 1
-    assert report["verdict"] == "fail"
-    assert report["provider"]["check"]["status"] == "not_run"
-    assert report["gates"]["hybrid_provider"]["passed"] is False
-    assert report["gates"]["hybrid_provider"]["gated"] is True
 
 
 def test_text_provider_error_is_a_failed_scenario_not_a_silent_fallback(
@@ -333,80 +284,3 @@ def test_live_audio_error_retries_then_fails_the_run(tmp_path: Path) -> None:
     assert execution.outcome == "failed"
     assert "harness_error" in execution.qa_flags
     assert execution.asr_source == "not_measured"
-
-
-def test_provider_check_reports_tpd_exhaustion(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fake_post(*args, **kwargs):
-        return httpx.Response(
-            429,
-            json={
-                "error": {"message": "Rate limit reached ... on tokens per day (TPD): Limit 200000"}
-            },
-            headers={"retry-after": "0"},
-            request=httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions"),
-        )
-
-    monkeypatch.setattr(httpx, "post", fake_post)
-
-    result = check_groq("test-key", long_prompt=True, sleep=lambda _: None)
-
-    assert result["ok"] is False
-    assert result["status"] == "insufficient_quota"
-
-
-def test_provider_check_reports_insufficient_quota_from_headers(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def fake_post(*args, **kwargs):
-        return httpx.Response(
-            200,
-            headers={"x-ratelimit-remaining-tokens": "120"},
-            json={"choices": [{"message": {"content": "OK"}}]},
-            request=httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions"),
-        )
-
-    monkeypatch.setattr(httpx, "post", fake_post)
-
-    result = check_groq("test-key")
-
-    assert result["ok"] is False
-    assert result["status"] == "insufficient_quota"
-    assert result["remaining_tokens"] == 120
-
-
-def test_orcarouter_check_reports_a_daily_free_limit(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fake_post(*args, **kwargs):
-        return httpx.Response(
-            429,
-            json={"error": {"message": "free usage limit reached: 50 requests per day"}},
-            headers={"retry-after": "0"},
-            request=httpx.Request("POST", "https://api.orcarouter.ai/v1/chat/completions"),
-        )
-
-    monkeypatch.setattr(httpx, "post", fake_post)
-
-    result = check_orcarouter("test-key", sleep=lambda _: None)
-
-    assert result["ok"] is False
-    assert result["status"] == "insufficient_quota"
-    assert result["model"] == "deepseek/deepseek-v4.1-flash-free"
-
-
-def test_provider_check_retries_then_reports_a_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[int] = []
-
-    def fake_post(*args, **kwargs):
-        calls.append(1)
-        return httpx.Response(
-            429,
-            headers={"retry-after": "0"},
-            request=httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions"),
-        )
-
-    monkeypatch.setattr(httpx, "post", fake_post)
-
-    result = check_groq("test-key", sleep=lambda _: None)
-
-    assert result["ok"] is False
-    assert result["status"] == "rate_limited"
-    assert len(calls) == 3

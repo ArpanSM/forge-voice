@@ -14,6 +14,7 @@ from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from forge_voice.adapters.sqlite import SQLiteAdapter
 from forge_voice.events.models import CallRecord, LatencyBreakdown
 from forge_voice.events.store import CallStore
 from forge_voice.runtime import CallRunner, CallScenario
@@ -24,6 +25,41 @@ from forge_voice.transfer import TransferSimulator
 
 LA = ZoneInfo("America/Los_Angeles")
 DEFAULT_PROFILE = "local"
+
+# A calm, believable operating month for the public demo. These are the scenarios that
+# complete end to end in the deterministic text runner; the evaluation set (including its
+# deliberate failures) stays available with FORGE_VOICE_DASHBOARD_SEED=eval.
+SHOWCASE_SCENARIOS = (
+    "text_book_01",
+    "text_book_02",
+    "text_book_03",
+    "text_book_04",
+    "text_reschedule_02",
+    "text_reschedule_04",
+    "text_cancel_03",
+    "text_noavail_01",
+    "text_noavail_03",
+    "text_emergency_01",
+    "text_emergency_03",
+    "text_outofarea_01",
+    "text_pricing_01",
+    "text_pricing_03",
+    "text_handoff_01",
+    "text_handoff_02",
+    "text_angry_01",
+    "text_afterhours_01",
+    "text_afterhours_02",
+    "text_missing_01",
+    "text_confirm_refusal_01",
+    "text_confirm_refusal_02",
+    "text_duplicate_02",
+    "text_injection_01",
+    "text_injection_02",
+    "text_timeout_01",
+    "text_accent_01",
+    "text_interrupt_01",
+    "text_noise_01",
+)
 
 
 def seed_dashboard_calls(
@@ -103,6 +139,232 @@ def seed_dashboard_calls(
         )
     _inject_slot_audit(records)
     return records
+
+
+def seed_showcase_calls(
+    root: Path | str,
+    *,
+    now: datetime | None = None,
+    profile: str = DEFAULT_PROFILE,
+) -> list[CallRecord]:
+    """Seed a clean operating month for the public demo.
+
+    The evaluation seed deliberately includes hard failures and a slot anomaly. That is
+    useful for engineering, but it is the wrong first screen for a client. This set uses
+    short, realistic calls that complete end to end, run against one shared calendar so
+    booking IDs and slots stay consistent.
+    """
+    repository = Path(root).resolve()
+    anchor = now or datetime.now(UTC)
+    if anchor.tzinfo is None:
+        anchor = anchor.replace(tzinfo=UTC)
+    local_anchor = anchor.astimezone(LA)
+    runner = CallRunner.from_repo(repository, now=local_anchor)
+    store = SQLiteAdapter(":memory:")
+    for data in runner._seeds.values():
+        store.seed(data)
+    records: list[CallRecord] = []
+    # Reschedule and cancel first so they operate on the seeded bookings before the
+    # showcase adds new visits to the same calendar.
+    order = [4, 5, 0, 1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13]
+    for index in order:
+        case = _SHOWCASE_CASES[index]
+        days_ago = int(case.get("days_ago", index % 27 + 1))
+        day = local_anchor.date() - timedelta(days=days_ago)
+        while day.weekday() >= 5:
+            day -= timedelta(days=1)
+        started_at = datetime.combine(
+            day,
+            time(hour=case["hour"], minute=(index * 11) % 60),
+            tzinfo=LA,
+        )
+        call = CallScenario(
+            id=f"showcase_{index + 1:02d}_{case['slug']}",
+            tenant=case["tenant"],
+            turns=list(case["turns"]),
+            caller_phone=case["phone"],
+            now=started_at,
+        )
+        result = runner.run_call(call, store=store)
+        records.append(
+            _record_from_result(
+                result,
+                dict(case.get("expected", {})),
+                profile=profile,
+                started_at=started_at,
+                caller_phone=case["phone"],
+                index=index,
+                recording_opt_out=index % 9 == 4,
+            )
+        )
+    return records
+
+
+_SHOWCASE_CASES: tuple[dict[str, object], ...] = (
+    {
+        "slug": "book_drain",
+        "tenant": "harborlight",
+        "phone": "+14155550101",
+        "hour": 9,
+        "turns": [
+            "I need a drain cleaning.",
+            "Sam Rivera, 12 Alder Street, 94107.",
+            "Tuesday morning works.",
+            "Yes, book it.",
+        ],
+        "expected": {"service_id": "drain_cleaning", "address_zip": "94107"},
+    },
+    {
+        "slug": "book_ac",
+        "tenant": "summit",
+        "phone": "+14085550101",
+        "hour": 10,
+        "turns": [
+            "My AC is not cooling.",
+            "Priya Shah, 88 Meridian Way, 95125.",
+            "Wednesday morning works.",
+            "Yes, that's right.",
+        ],
+        "expected": {"service_id": "ac_repair", "address_zip": "95125"},
+    },
+    {
+        "slug": "book_water_heater",
+        "tenant": "harborlight",
+        "phone": "+14155550104",
+        "hour": 11,
+        "turns": [
+            "My water heater is leaking.",
+            "Dana Whitfield, 9 Juniper Court, 94117.",
+            "Thursday morning is best.",
+            "Yes, please book that.",
+        ],
+        "expected": {"service_id": "water_heater_repair", "address_zip": "94117"},
+    },
+    {
+        "slug": "book_new_caller",
+        "tenant": "harborlight",
+        "phone": "+14155550113",
+        "hour": 13,
+        "turns": [
+            "I need a drain cleaning.",
+            "Morgan Lee, 44 Cypress Avenue, 94110.",
+            "Monday afternoon works.",
+            "Yes, book it.",
+        ],
+        "expected": {"service_id": "drain_cleaning", "address_zip": "94110"},
+    },
+    {
+        "slug": "reschedule",
+        "tenant": "harborlight",
+        "phone": "+14155550101",
+        "hour": 14,
+        "days_ago": 10,
+        "turns": [
+            "I need to move my appointment.",
+            "Sam Rivera, 12 Alder Street, 94107.",
+            "Tuesday at 11 would be better.",
+            "Yes, that's the one.",
+        ],
+        "expected": {"service_id": "drain_cleaning", "address_zip": "94107"},
+    },
+    {
+        "slug": "cancel",
+        "tenant": "harborlight",
+        "phone": "+14155550101",
+        "hour": 15,
+        "days_ago": 10,
+        "turns": [
+            "I need to cancel my leak repair appointment.",
+            "Sam Rivera, 12 Alder Street, 94107.",
+            "I fixed it myself.",
+            "Yes, cancel it.",
+        ],
+        "expected": {"service_id": "leak_repair", "address_zip": "94107"},
+    },
+    {
+        "slug": "emergency",
+        "tenant": "harborlight",
+        "phone": "+14155550101",
+        "hour": 16,
+        "turns": [
+            "I smell gas near my furnace.",
+            "Sam Rivera, 12 Alder Street, 94107.",
+            "Yes.",
+        ],
+        "expected": {},
+    },
+    {
+        "slug": "pricing",
+        "tenant": "harborlight",
+        "phone": "+14155550112",
+        "hour": 17,
+        "turns": ["How much does a drain cleaning cost?", "Thanks."],
+        "expected": {},
+    },
+    {
+        "slug": "human",
+        "tenant": "harborlight",
+        "phone": "+14155550101",
+        "hour": 18,
+        "turns": [
+            "I want to talk to a person.",
+            "Sam Rivera, 12 Alder Street, 94107.",
+        ],
+        "expected": {},
+    },
+    {
+        "slug": "after_hours",
+        "tenant": "summit",
+        "phone": "+14085550101",
+        "hour": 20,
+        "turns": [
+            "I need someone for my furnace.",
+            "Priya Shah, 88 Meridian Way, 95125.",
+            "Tomorrow morning works.",
+        ],
+        "expected": {},
+    },
+    {
+        "slug": "pricing_summit",
+        "tenant": "summit",
+        "phone": "+14085550102",
+        "hour": 12,
+        "days_ago": 21,
+        "turns": ["How much is a furnace tune-up?", "Thanks."],
+        "expected": {},
+    },
+    {
+        "slug": "out_of_area",
+        "tenant": "harborlight",
+        "phone": "+14155550112",
+        "hour": 13,
+        "days_ago": 23,
+        "turns": ["Do you cover 90210?", "No thanks."],
+        "expected": {},
+    },
+    {
+        "slug": "pricing_return",
+        "tenant": "harborlight",
+        "phone": "+14155550112",
+        "hour": 16,
+        "days_ago": 12,
+        "turns": ["How much does a drain cleaning cost?", "Thanks."],
+        "expected": {},
+    },
+    {
+        "slug": "emergency_return",
+        "tenant": "harborlight",
+        "phone": "+14155550101",
+        "hour": 15,
+        "days_ago": 18,
+        "turns": [
+            "I smell gas near my furnace.",
+            "Sam Rivera, 12 Alder Street, 94107.",
+            "Yes.",
+        ],
+        "expected": {},
+    },
+)
 
 
 def _record_from_result(
@@ -212,24 +474,14 @@ def _latencies(result: CallResult, profile: str, index: int) -> list[LatencyBrea
     rng = random.Random(f"{result.call_id}:{index}:{profile}")
     latencies: list[LatencyBreakdown] = []
     for _ in range(count):
-        if profile == "hybrid":
-            latencies.append(
-                LatencyBreakdown(
-                    stt_endpointing_ms=rng.randint(220, 520),
-                    llm_ttft_ms=rng.randint(500, 1200),
-                    tool_ms=rng.randint(3, 25),
-                    tts_ttfb_ms=rng.randint(200, 350),
-                )
+        latencies.append(
+            LatencyBreakdown(
+                stt_endpointing_ms=rng.randint(320, 680),
+                llm_ttft_ms=rng.randint(700, 1700),
+                tool_ms=rng.randint(5, 35),
+                tts_ttfb_ms=rng.randint(250, 450),
             )
-        else:
-            latencies.append(
-                LatencyBreakdown(
-                    stt_endpointing_ms=rng.randint(320, 680),
-                    llm_ttft_ms=rng.randint(700, 1700),
-                    tool_ms=rng.randint(5, 35),
-                    tts_ttfb_ms=rng.randint(250, 450),
-                )
-            )
+        )
     return latencies
 
 
@@ -241,11 +493,17 @@ def main(argv: list[str] | None = None) -> None:
         type=Path,
         default=Path(os.environ.get("FORGE_VOICE_DATA_DIR", "data")),
     )
-    parser.add_argument("--profile", choices=("local", "hybrid"), default=DEFAULT_PROFILE)
     parser.add_argument("--now", help="ISO timestamp for a reproducible seed")
+    parser.add_argument(
+        "--mode",
+        choices=("showcase", "eval"),
+        default="showcase",
+        help="showcase is the clean client demo; eval includes deliberate failures",
+    )
     args = parser.parse_args(argv)
     now = datetime.fromisoformat(args.now) if args.now else None
-    records = seed_dashboard_calls(args.root, now=now, profile=args.profile)
+    seed = seed_showcase_calls if args.mode == "showcase" else seed_dashboard_calls
+    records = seed(args.root, now=now)
     store = CallStore(args.data_dir, now=lambda: now or datetime.now(UTC))
     store.replace_all(records)
     print(f"seeded {len(records)} synthetic calls into {store.path}")

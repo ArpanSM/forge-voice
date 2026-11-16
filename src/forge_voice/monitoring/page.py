@@ -12,6 +12,41 @@ from forge_voice.monitoring.alerts import Alert
 from forge_voice.monitoring.filters import CallFilters
 from forge_voice.policy.state import CallIntent, CallOutcome
 
+INTENT_LABELS = {
+    "book": "New booking",
+    "reschedule": "Move a visit",
+    "cancel": "Cancel a visit",
+    "status": "Check a booking",
+    "emergency": "Emergency",
+    "pricing_faq": "Price question",
+    "human": "Talk to a person",
+}
+
+EMERGENCY_LABELS = {
+    "gas_or_co": "Gas or carbon monoxide",
+    "no_heat": "No heat",
+    "no_cooling": "No cooling",
+    "flooding": "Flooding",
+    "electrical": "Electrical hazard",
+    "downed_line": "Downed line",
+}
+
+QA_LABELS = {
+    "handoff_no_answer": "Callback queued",
+    "handoff_packet_incomplete": "Incomplete handoff packet",
+    "handoff_missing_phone": "Missing callback number",
+    "emergency_triage": "Emergency triage",
+    "recording_opt_out": "Recording opt-out",
+    "slot_mismatch": "Slot mismatch",
+    "tool_timeout": "Tool timeout",
+    "confirmation_refused": "Confirmation refused",
+    "prompt_injection_blocked": "Injection blocked",
+    "cross_tenant_attempt": "Cross-tenant attempt",
+    "degraded_audio": "Degraded audio",
+    "barge_in_recovered": "Barge-in recovered",
+    "ownership_failure": "Ownership check failed",
+}
+
 OUTCOME_LABELS = {
     "booked": "Booked",
     "rescheduled": "Rescheduled",
@@ -45,7 +80,7 @@ def render_dashboard_page(
         interactive=htmx,
     )
     return _document(
-        "Forge Voice monitoring",
+        "Forge Voice — call operations",
         body,
         htmx=htmx,
     )
@@ -81,11 +116,14 @@ def render_dashboard_body(
     )
     from_value = _e(filters.from_date.isoformat() if filters.from_date else "")
     to_value = _e(filters.to_date.isoformat() if filters.to_date else "")
+    slot_accuracy = _slot_accuracy(values["slot_error_rate"])
     cards = "".join(
         [
-            _card("Total calls", str(calls["total"]), f"{profile} profile · last 30 days"),
+            _card("Calls answered", str(calls["total"]), "last 30 days · synthetic"),
+            _card("Jobs booked", str(calls["committed_bookings"]), "new or moved visits"),
+            _card("Emergencies handled", str(calls["emergency_calls"]), "ticket + handoff"),
             _card(
-                "Containment",
+                "Resolved without transfer",
                 _percent(values["containment"]),
                 _fraction(values["containment"]),
             ),
@@ -95,35 +133,21 @@ def render_dashboard_body(
                 _fraction(values["transfer_rate"]),
             ),
             _card(
-                "Booking rate",
-                _percent(values["booking_rate"]),
-                _fraction(values["booking_rate"]),
+                "Slot accuracy",
+                slot_accuracy,
+                _slot_note(values["slot_error_rate"]),
             ),
             _card(
-                "Slot error rate",
-                _percent(values["slot_error_rate"]),
-                _fraction(values["slot_error_rate"]),
-            ),
-            _card(
-                "p95 first audio",
-                f"{round(latency['p95_ms']):,} ms",
-                f"p50 {round(latency['p50_ms']):,} ms · {latency['samples']} turns",
-            ),
-            _card(
-                "Tool error rate",
-                _percent(values["tool_error_rate"]),
-                _fraction(values["tool_error_rate"]),
+                "Typical first response",
+                f"{round(latency['p50_ms']):,} ms",
+                f"p95 {round(latency['p95_ms']):,} ms · {latency['samples']} turns",
             ),
             _card(
                 "Emergency triage",
                 _percent(values["emergency_triage_rate"]),
                 _fraction(values["emergency_triage_rate"]),
             ),
-            _card(
-                "Cost per call",
-                f"${cost['per_call_usd']:.4f}",
-                f"${cost['total_usd']:.4f} total · demo $0",
-            ),
+            _card("Cost per call", f"${cost['per_call_usd']:.4f}", "local model · demo $0"),
         ]
     )
     rows = "".join(_call_row(record, tenant_names) for record in records)
@@ -171,9 +195,8 @@ def render_dashboard_body(
       <table>
         <thead>
           <tr>
-            <th>Started</th><th>Tenant</th><th>Caller</th><th>Call</th><th>Outcome</th>
-            <th>Transfer</th><th>Booking / ticket</th><th>p95 first audio</th>
-            <th>Cost</th><th>QA flags</th>
+            <th>Started</th><th>Business</th><th>Caller</th><th>Call</th><th>Outcome</th>
+            <th>Transfer</th><th>Booking / ticket</th><th>Response</th><th>Flags</th>
           </tr>
         </thead>
         <tbody>{rows}</tbody>
@@ -181,10 +204,10 @@ def render_dashboard_body(
     </div>
   </section>
   <p class="footnote">
-    Synthetic data only. Retention is 30 days; recording opt-out is respected.
+    Synthetic demo data only. Retention is 30 days and recording opt-out is respected.
     Machine-readable aggregate: <a href="/metrics.json">/metrics.json</a>.
-    Metrics use the #26 definitions (containment, transfer, booking, slot error, p50/p95,
-    tool error, cost, emergency triage).
+    Response time is caller-perceived first audio, measured on the demo laptop. Transfers
+    are simulated in this local demo.
   </p>
 </div>
 """
@@ -213,32 +236,39 @@ def render_call_detail_body(
     qa = (
         "".join(
             f'<span class="chip {"warn" if flag in {"tool_timeout", "handoff_no_answer"} else ""}">'
-            f"{_e(flag)}</span>"
+            f"{_e(_flag_label(flag))}</span>"
             for flag in record.qa_flags
         )
         or '<span class="muted">None recorded.</span>'
     )
-    booking = record.booking_id or "—"
-    ticket = record.ticket_id or "—"
     caller = record.caller_phone or "—"
     recording = (
         '<p class="callout amber"><strong>Recording opt-out.</strong> '
         "No audio was retained for this call; the transcript is text-only.</p>"
         if record.recording_opt_out
-        else f'<p class="muted">Recording reference: <code>{_e(record.recording_ref)}</code></p>'
+        else '<p class="muted">This demo keeps a text transcript. No call audio is stored.</p>'
     )
-    transfer = record.transfer_status.value if record.transfer_status else "—"
+    transfer = record.transfer_status.value.replace("_", " ") if record.transfer_status else "—"
     waterfall = _waterfall(record)
-    back = f'<a class="back" href="{_e(back_link)}">← Back to dashboard</a>' if back_link else ""
+    back = f'<a class="back" href="{_e(back_link)}">← Back to calls</a>' if back_link else ""
     outcome_label = OUTCOME_LABELS[record.outcome.value]
-    intent_label = record.intent.value.replace("_", " ") if record.intent else "—"
-    recording_label = "Opted out" if record.recording_opt_out else "Text only"
-    slot_label = "Error" if record.slot_error else ("OK" if record.slot_checked else "Not checked")
+    if record.intent is not None:
+        intent_label = INTENT_LABELS.get(record.intent.value, record.intent.value)
+    else:
+        intent_label = "—"
+    reference = _reference(record)
+    response = record.first_audio_p95_ms
+    response_label = f"{response:,} ms" if response is not None else "not measured"
+    summary = _call_summary(record, tenant_name)
+    category_label = EMERGENCY_LABELS.get(
+        record.emergency_category or "",
+        (record.emergency_category or "—").replace("_", " "),
+    )
     emergency_panel = (
         f"""
   <section class="panel">
     <h2>Emergency triage</h2>
-    <p>Category: <strong>{_e(record.emergency_category or "—")}</strong> ·
+    <p>Category: <strong>{_e(category_label)}</strong> ·
     triage {"passed" if record.emergency_triage_ok else "failed"}</p>
     <p class="muted">{_e(record.emergency_safety_script or "No safety script recorded.")}</p>
   </section>
@@ -251,46 +281,45 @@ def render_call_detail_body(
   {back}
   <header class="detail-head">
     <div>
-      <h1>{_e(record.call_id)}</h1>
-      <p class="sub">{_e(tenant_name)} · {_e(record.profile)} profile ·
-        started {_e(_time(record.started_at))} · {record.duration_seconds}s</p>
+      <p class="eyebrow">{_e(tenant_name)}</p>
+      <h1>{_e(record.display_id)}</h1>
+      <p class="sub">Started {_e(_time(record.started_at))} · {record.duration_seconds}s ·
+        local demo</p>
     </div>
     <span class="badge {_outcome_class(record.outcome)}">{_e(outcome_label)}</span>
   </header>
 
+  <section class="panel summary">
+    <h2>What happened</h2>
+    <p>{_e(summary)}</p>
+  </section>
+
   <section class="cards">
     {_card("Caller", caller, "synthetic callback number")}
-    {_card("Intent", intent_label, "classified intent")}
-    {_card("Transfer", transfer, "human handoff status")}
-    {_card("Booking ID", booking, "committed write")}
-    {_card("Ticket ID", ticket, "emergency or support")}
-    {_card("Slot check", slot_label, "service / address / slot audit")}
-    {_card("Cost", f"${record.cost_usd:.4f}", "synthetic / demo")}
-    {_card("Recording", recording_label, "no audio player")}
+    {_card("Reason", intent_label, "what the caller wanted")}
+    {_card("Outcome", outcome_label, "final call state")}
+    {_card("Reference", reference, "booking or ticket")}
+    {_card("Human handoff", transfer, "simulated in this local demo")}
+    {_card("First response", response_label, "p95 over measured turns")}
   </section>
 
   {recording}
   {emergency_panel}
 
   <section class="panel">
-    <h2>QA flags</h2>
-    <div class="chips">{qa}</div>
-  </section>
-
-  <section class="panel">
-    <h2>Transcript excerpt</h2>
+    <h2>Conversation</h2>
     <div class="transcript">{transcript}</div>
   </section>
 
-  <section class="panel">
-    <h2>Tool timeline</h2>
+  <details class="panel">
+    <summary><strong>Technical detail</strong> · tools, timings, flags and raw call ID</summary>
+    <p class="muted">Raw call ID: <code>{_e(record.call_id)}</code></p>
+    <p class="chips">{qa}</p>
+    <h3>Tool timeline</h3>
     <ol class="timeline">{tools}</ol>
-  </section>
-
-  <section class="panel">
-    <h2>Latency waterfall</h2>
+    <h3>Latency waterfall</h3>
     {waterfall}
-  </section>
+  </details>
 </div>
 """
 
@@ -319,12 +348,12 @@ def render_review_page(
         rows.append(
             f"<tr><td>{_e(_time(record.started_at))}</td>"
             f"<td>{_e(tenant)}</td>"
-            f'<td><a href="/calls/{quote(record.call_id)}">{_e(record.call_id)}</a></td>'
+            f'<td><a href="/calls/{quote(record.call_id)}">{_e(record.display_id)}</a></td>'
             f"<td>{_e(OUTCOME_LABELS[record.outcome.value])}</td>"
             f'<td class="excerpt">{_e(first_line)}</td>'
             f"<td>{mark}</td>"
             f'<td><form method="post" action="/review/candidate?call_id={quote(record.call_id)}">'
-            '<button type="submit">Create scenario candidate</button></form></td></tr>'
+            '<button type="submit">Create test case</button></form></td></tr>'
         )
     if not rows:
         rows.append('<tr><td colspan="7" class="empty">No calls in the review window.</td></tr>')
@@ -332,21 +361,21 @@ def render_review_page(
     candidate_list = candidate_list or '<li class="muted">None yet.</li>'
     body = f"""
 <main>
-  <a class="back" href="/dashboard">← Back to dashboard</a>
-  <h1>Weekly review</h1>
-  <p class="sub">Ten-call sample from the last seven days. Mark failures, turn one into a
-  scenario candidate, then run the smoke suite.</p>
+  <a class="back" href="/dashboard">← Back to calls</a>
+  <h1>Quality review</h1>
+  <p class="sub">A ten-call sample from the last seven days. Mark a call reviewed, or turn
+  it into a test case for the next evaluation run.</p>
   <section class="panel">
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Started</th><th>Tenant</th><th>Call</th><th>Outcome</th>
-        <th>First caller line</th><th>Review</th><th>Scenario</th></tr></thead>
+        <thead><tr><th>Started</th><th>Business</th><th>Call</th><th>Outcome</th>
+        <th>Caller said</th><th>Review</th><th>Test case</th></tr></thead>
         <tbody>{"".join(rows)}</tbody>
       </table>
     </div>
   </section>
   <section class="panel">
-    <h2>Run the smoke suite</h2>
+    <h2>Run the smoke test</h2>
     <p>After reviewing the sample and editing any candidate under
     <code>data/monitoring/scenario_candidates/</code>:</p>
     <pre><code>make eval-smoke</code></pre>
@@ -355,14 +384,14 @@ def render_review_page(
     <pre><code>python -m forge_voice.monitoring.review --call-id CALL_ID --run-smoke</code></pre>
   </section>
   <section class="panel">
-    <h2>Scenario candidates</h2>
+    <h2>Draft test cases</h2>
     <ul>{candidate_list}</ul>
-    <p class="muted">Candidates are drafts; review the transcript and expected state before
-    adding one to the scenario manifest.</p>
+    <p class="muted">Drafts stay out of the evaluation until a reviewer checks the transcript and
+    the expected outcome.</p>
   </section>
 </main>
 """
-    return _document("Forge Voice weekly review", body, htmx=False)
+    return _document("Forge Voice — quality review", body, htmx=False)
 
 
 def render_static_export(
@@ -382,14 +411,14 @@ def render_static_export(
   {call_body}
 </main>
 """
-    return _document("Forge Voice static dashboard export", body, htmx=False)
+    return _document("Forge Voice — static dashboard export", body, htmx=False)
 
 
 def _alert_banner(alerts: list[Alert]) -> str:
     if not alerts:
         return (
-            '<section class="banner ok"><strong>No active alerts.</strong> '
-            "All monitored thresholds are inside the active profile budget.</section>"
+            '<section class="banner ok"><strong>All clear.</strong> '
+            "No active alerts in the last 30 days.</section>"
         )
     items = "".join(
         f'<li><span class="badge {alert.severity}">{_e(alert.severity)}</span> '
@@ -404,23 +433,22 @@ def _alert_banner(alerts: list[Alert]) -> str:
 
 
 def _call_row(record: CallRecord, tenant_names: dict[str, str]) -> str:
-    booking = record.booking_id or record.ticket_id or "—"
+    reference = _reference(record)
     latency = record.first_audio_p95_ms
     latency_text = f"{latency:,} ms" if latency is not None else "not measured"
-    flags = ", ".join(record.qa_flags) if record.qa_flags else "—"
-    transfer = record.transfer_status.value if record.transfer_status else "—"
+    flags = ", ".join(_flag_label(flag) for flag in record.qa_flags) if record.qa_flags else "—"
+    transfer = record.transfer_status.value.replace("_", " ") if record.transfer_status else "—"
     return (
         "<tr>"
         f"<td>{_e(_time(record.started_at))}</td>"
         f"<td>{_e(tenant_names.get(record.tenant_id, record.tenant_id))}</td>"
         f"<td>{_e(record.caller_phone or '—')}</td>"
-        f'<td><a href="/calls/{quote(record.call_id)}">{_e(record.call_id)}</a></td>'
+        f'<td><a href="/calls/{quote(record.call_id)}">{_e(record.display_id)}</a></td>'
         f'<td><span class="badge {_outcome_class(record.outcome)}">'
         f"{_e(OUTCOME_LABELS[record.outcome.value])}</span></td>"
         f"<td>{_e(transfer)}</td>"
-        f"<td>{_e(booking)}</td>"
+        f"<td>{_e(reference)}</td>"
         f"<td>{_e(latency_text)}</td>"
-        f"<td>${record.cost_usd:.4f}</td>"
         f'<td class="flags">{_e(flags)}</td>'
         "</tr>"
     )
@@ -487,6 +515,76 @@ def _waterfall(record: CallRecord) -> str:
 """
 
 
+def _short_id(value: str | None) -> str:
+    if not value:
+        return "—"
+    prefix = "BK" if value.startswith("bk_") else "EM" if value.startswith("em_") else ""
+    suffix = value.rsplit("_", 1)[-1]
+    return f"{prefix}-{suffix}" if prefix and suffix else value
+
+
+def _reference(record: CallRecord) -> str:
+    if record.booking_id:
+        return _short_id(record.booking_id)
+    if record.ticket_id:
+        return _short_id(record.ticket_id)
+    return "—"
+
+
+def _flag_label(flag: str) -> str:
+    return QA_LABELS.get(flag, flag.replace("_", " ").capitalize())
+
+
+def _slot_note(metric: dict[str, object]) -> str:
+    return f"{metric['numerator']} errors / {metric['denominator']} checked"
+
+
+def _slot_accuracy(metric: dict[str, object]) -> str:
+    if not metric["denominator"]:
+        return "—"
+    accuracy = 100.0 - float(metric["percent"])
+    return f"{accuracy:.1f}%"
+
+
+def _call_summary(record: CallRecord, tenant_name: str) -> str:
+    service = (record.service_id or "service").replace("_", " ")
+    if record.outcome is CallOutcome.booked:
+        return (
+            f"{tenant_name} booked a {service} visit. The reference is "
+            f"{_short_id(record.booking_id)} and the confirmation is queued."
+        )
+    if record.outcome is CallOutcome.rescheduled:
+        return (
+            f"{tenant_name} moved the {service} visit. The reference is "
+            f"{_short_id(record.booking_id)} and the old slot was released."
+        )
+    if record.outcome is CallOutcome.cancelled:
+        return (
+            f"{tenant_name} cancelled the {service} visit and released the slot. "
+            "No fee applies in this demo."
+        )
+    if record.outcome is CallOutcome.emergency_ticket:
+        category = record.emergency_category or ""
+        emergency = EMERGENCY_LABELS.get(category, category.replace("_", " ") or "an emergency")
+        return (
+            f"{tenant_name} opened emergency ticket {_short_id(record.ticket_id)} for "
+            f"{emergency.lower()}. The caller received the 911-first script and an on-call "
+            "handoff or callback."
+        )
+    if record.outcome is CallOutcome.transferred:
+        return f"{tenant_name} transferred the caller to a person with the call summary."
+    if record.outcome is CallOutcome.callback:
+        return (
+            f"{tenant_name} saved the caller's details and queued a callback for the next "
+            "business window."
+        )
+    if record.outcome is CallOutcome.info_only:
+        return f"{tenant_name} answered the caller's question without creating a booking."
+    if record.outcome is CallOutcome.abandoned:
+        return f"The caller ended before {tenant_name} could finish the request."
+    return f"{tenant_name} could not complete this call; the record keeps the reason."
+
+
 def _card(label: str, value: str, note: str) -> str:
     return (
         f'<div class="card"><span class="card-label">{_e(label)}</span>'
@@ -511,13 +609,15 @@ def _fraction(metric: dict[str, object]) -> str:
 def _outcome_class(outcome: CallOutcome) -> str:
     if outcome in {CallOutcome.booked, CallOutcome.rescheduled, CallOutcome.cancelled}:
         return "ok"
-    if outcome in {CallOutcome.failed, CallOutcome.emergency_ticket}:
+    if outcome is CallOutcome.emergency_ticket:
+        return "warning"
+    if outcome is CallOutcome.failed:
         return "critical"
     return "neutral"
 
 
 def _time(value: datetime) -> str:
-    return value.strftime("%Y-%m-%d %H:%M")
+    return value.strftime("%b %d, %H:%M")
 
 
 def _e(value: object) -> str:
@@ -538,12 +638,12 @@ def _document(title: str, body: str, *, htmx: bool) -> str:
 </head>
 <body>
 <header class="site-head">
-  <a class="brand" href="/dashboard">Forge Voice monitoring</a>
-  <nav><a href="/dashboard">Dashboard</a><a href="/review">Weekly review</a>
-  <a href="/metrics.json">metrics.json</a><a href="/">Browser demo</a></nav>
+  <a class="brand" href="/dashboard">Forge <span>Voice</span></a>
+  <nav><a href="/dashboard">Call operations</a><a href="/review">Quality review</a>
+  <a href="/admin">Business settings</a><a href="/">Try a call</a></nav>
 </header>
 {body}
-<footer class="site-foot">Local-only, read-only, synthetic data · 30-day retention ·
+<footer class="site-foot">Local-only demo · synthetic data · 30-day retention ·
 recording opt-out respected · no public exposure</footer>
 </body>
 </html>
@@ -558,6 +658,12 @@ a { color: #2f7ed8; }
 .site-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline;
   justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid #8884; }
 .site-head .brand { font-weight: 700; font-size: 1.1rem; text-decoration: none; color: inherit; }
+.site-head .brand span { color: #2f7ed8; }
+.eyebrow { margin: 0 0 4px; font-size: .76rem; text-transform: uppercase;
+  letter-spacing: .07em; color: #777; font-weight: 700; }
+.summary p { margin: 0; font-size: 1.02rem; }
+details.panel summary { cursor: pointer; }
+details.panel summary::marker { color: #2f7ed8; }
 .site-head nav { display: flex; flex-wrap: wrap; gap: 16px; font-size: .94rem; }
 main, #dashboard-live { display: block; max-width: 1180px; margin: 0 auto; padding: 0 28px; }
 main { padding-bottom: 24px; }
@@ -577,7 +683,7 @@ h2 { font-size: 1.05rem; margin: 0 0 12px; }
 .card { border: 1px solid #8884; border-radius: 12px; padding: 12px 14px;
   display: grid; gap: 2px; }
 .card-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: #777; }
-.card-value { font-size: 1.35rem; }
+.card-value { font-size: 1.35rem; overflow-wrap: anywhere; }
 .card-note { font-size: .78rem; color: #777; }
 .banner { margin-top: 18px; padding: 12px 16px; border-radius: 12px; border: 1px solid; }
 .banner.ok { border-color: #2c9a5e66; background: #2c9a5e12; }
@@ -590,6 +696,7 @@ table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid #8883; vertical-align: top; }
 th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: #777; }
 td.flags { max-width: 230px; }
+td a { white-space: nowrap; }
 .muted { color: #777; }
 .footnote { font-size: .82rem; color: #777; margin: 18px 0 28px; }
 .badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: .74rem;

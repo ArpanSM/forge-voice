@@ -22,11 +22,11 @@ from forge_voice.monitoring.atomic import atomic_write_text
 from forge_voice.monitoring.filters import CallFilters
 from forge_voice.monitoring.metrics import DEFINITIONS, aggregate_metrics
 from forge_voice.monitoring.retention import prune_raw_data
-from forge_voice.monitoring.seed import seed_dashboard_calls
+from forge_voice.monitoring.seed import seed_dashboard_calls, seed_showcase_calls
 from forge_voice.policy.state import CallIntent, CallOutcome
 from forge_voice.tenants import TenantConfig, load_all_tenants
 
-Profile = Literal["local", "hybrid"]
+Profile = Literal["local"]
 CALL_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 TARGET_OUTCOME = {
     CallIntent.book: CallOutcome.booked,
@@ -67,15 +67,19 @@ class MonitoringService:
         profile: Profile = "local",
         retention_days: int = 30,
         seed: bool = True,
+        seed_mode: str = "showcase",
     ) -> None:
-        if profile not in {"local", "hybrid"}:
-            raise ValueError(f"unknown profile {profile!r}")
+        if profile != "local":
+            raise ValueError(f"unknown profile {profile!r}; Forge Voice is local-only")
         self.data_dir = Path(data_dir)
         self.root = Path(root).resolve() if root is not None else Path.cwd()
         self.profile = profile
         self.retention_days = retention_days
         self._now = now or (lambda: datetime.now(UTC))
         self._seed_enabled = seed
+        if seed_mode not in {"showcase", "eval"}:
+            raise ValueError(f"unknown seed mode {seed_mode!r}; expected showcase or eval")
+        self._seed_mode = seed_mode
         self.store = CallStore(
             self.data_dir,
             retention_days=retention_days,
@@ -99,7 +103,8 @@ class MonitoringService:
         self.sync_traces()
         self.store.prune()
         if not self.store.records():
-            records = seed_dashboard_calls(
+            seed = seed_showcase_calls if self._seed_mode == "showcase" else seed_dashboard_calls
+            records = seed(
                 self.root,
                 now=self._now(),
                 profile=self.profile,

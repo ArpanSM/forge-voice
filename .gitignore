@@ -36,3 +36,6 @@ reports/**/*.jsonl
 
 # Local model weights (download separately)
 models/
+
+# Video production workspace is kept locally; public proof is audio + images.
+demo-video/

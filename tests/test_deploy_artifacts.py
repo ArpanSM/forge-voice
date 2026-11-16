@@ -68,16 +68,15 @@ def test_compose_mounts_data_and_recordings_and_fixes_host_ownership() -> None:
         assert services[name]["build"]["args"]["FORGE_GID"] == "${FORGE_VOICE_GID:-1000}"
 
 
-def test_compose_agent_receives_groq_key_and_profile_from_the_shell() -> None:
+def test_compose_agent_is_local_only_and_has_no_provider_key() -> None:
     compose = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
     agent_env = compose["services"]["agent"]["environment"]
 
-    assert agent_env["GROQ_API_KEY"] == "${GROQ_API_KEY:-}"
-    assert agent_env["FORGE_VOICE_PROFILE"] == "${FORGE_VOICE_PROFILE:-local}"
+    assert "FORGE_VOICE_PROFILE" not in agent_env
+    assert "GROQ_API_KEY" not in agent_env
     script = (ROOT / "scripts" / "compose_demo.sh").read_text(encoding="utf-8")
-    assert "PRESERVED_GROQ_KEY" in script
-    assert 'export GROQ_API_KEY="$PRESERVED_GROQ_KEY"' in script
-    assert 'export FORGE_VOICE_PROFILE="$PROFILE"' in script
+    assert "GROQ" not in script
+    assert "LFM3-Audio-2B" in script
 
 
 def test_compose_uses_interpolated_image_tags_and_no_baked_secrets() -> None:
@@ -114,9 +113,6 @@ def test_makefile_keeps_both_demo_paths_and_operations() -> None:
         "demo:",
         "demo-local:",
         "demo-compose:",
-        "demo-hybrid:",
-        "demo-hybrid-local:",
-        "demo-hybrid-compose:",
         "down:",
         "reset:",
         "logs:",
@@ -143,7 +139,6 @@ def test_runbook_is_one_page_and_covers_operations_and_failures() -> None:
         "lfm3 audio",
         ".env.local",
         "make demo",
-        "make demo-hybrid",
         "make down",
         "make reset",
         "make logs",
@@ -152,11 +147,11 @@ def test_runbook_is_one_page_and_covers_operations_and_failures() -> None:
         "/dashboard",
         "/admin",
         "LFM3",
-        "Groq",
-        "free",
+        "local",
+        "paid provider",
         "rollback",
-        "30-day",
-        "No Cloud",
+        "30 days",
+        "cloud transport",
         "SIP",
         "Linux",
         "host networking",
@@ -167,15 +162,16 @@ def test_runbook_is_one_page_and_covers_operations_and_failures() -> None:
         "raw",
         "recordings",
     ]
+    lowered = runbook.lower()
     for needle in required:
-        assert needle in runbook, needle
+        assert needle.lower() in lowered, needle
     assert len(runbook.splitlines()) <= 220
 
 
 def test_training_outline_fits_five_minutes() -> None:
     training = (ROOT / "docs" / "training.md").read_text(encoding="utf-8")
 
-    assert "5-minute" in training
+    assert "five-minute" in training.lower()
     for minute in ("0:00", "1:00", "2:00", "3:00", "4:00"):
         assert minute in training
     assert "dashboard" in training.lower()
@@ -193,8 +189,8 @@ def test_handover_checklist_and_support_boundary_are_written() -> None:
         "30 days",
         "bug fixes",
         "deployment help",
-        "one config change",
-        "change request",
+        "tenant config change",
+        "not included",
         "new tenants",
         "new services",
         "new integrations",
@@ -217,22 +213,14 @@ def test_docs_do_not_claim_cloud_sip_or_paid_paths() -> None:
     assert "livekit cloud" not in combined or "no livekit cloud" in combined
 
 
-def _resolve_compose_env(value: str, env: dict[str, str]) -> str:
-    """Resolve the small `${VAR:-default}` forms used by the local Compose file."""
-    import re
-
-    match = re.fullmatch(r"\$\{([A-Z0-9_]+):-(.*)\}", value)
-    if match is None:
-        return value
-    return env.get(match.group(1), match.group(2))
-
-
-def test_compose_agent_env_renders_groq_and_profile_for_hybrid() -> None:
-    compose = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
-    agent_env = compose["services"]["agent"]["environment"]
-    shell = {"GROQ_API_KEY": "gsk-test-only", "FORGE_VOICE_PROFILE": "hybrid"}
-
-    assert _resolve_compose_env(agent_env["GROQ_API_KEY"], shell) == "gsk-test-only"
-    assert _resolve_compose_env(agent_env["FORGE_VOICE_PROFILE"], shell) == "hybrid"
-    assert _resolve_compose_env(agent_env["GROQ_API_KEY"], {}) == ""
-    assert _resolve_compose_env(agent_env["FORGE_VOICE_PROFILE"], {}) == "local"
+def test_public_docs_do_not_mention_removed_provider_paths() -> None:
+    public = [
+        "README.md",
+        "docs/runbook.md",
+        "docs/training.md",
+        "docs/handover.md",
+        "docs/evaluation.md",
+    ]
+    combined = "\n".join((ROOT / path).read_text(encoding="utf-8") for path in public)
+    for removed in ("Groq", "OrcaRouter", "not_run_missing_groq_key", "provider quota"):
+        assert removed not in combined, removed

@@ -53,27 +53,13 @@ def session_facts(plan) -> dict[str, object]:
 
 
 @requires_livekit
-def test_build_agent_session_keeps_stt_and_tts_local_in_hybrid() -> None:
-    facts = session_facts(plan_session("hybrid", {"GROQ_API_KEY": "test-key"}))
+def test_build_agent_session_uses_one_model_for_stt_llm_and_tts() -> None:
+    facts = session_facts(plan_session("local", {}))
 
     assert facts["stt_model"] == "lfm3-audio-2b"
     assert facts["tts_model"] == "lfm3-audio-2b"
     assert facts["tts_provider"] == "lfm3"
-
-
-@requires_livekit
-def test_build_agent_session_routes_hybrid_llm_to_groq() -> None:
-    facts = session_facts(plan_session("hybrid", {"GROQ_API_KEY": "test-key"}))
-
-    assert facts["llm_model"] == "qwen/qwen3.8-27b"
-
-
-@requires_livekit
-def test_build_agent_session_uses_local_llm_in_local_profile() -> None:
-    facts = session_facts(plan_session("local", {}))
-
     assert facts["llm_model"] == "lfm3-audio-2b"
-    assert facts["stt_model"] == "lfm3-audio-2b"
 
 
 @requires_livekit
@@ -88,7 +74,7 @@ def test_build_agent_session_turn_taking_is_barge_in_first() -> None:
 
 
 @requires_livekit
-def test_hybrid_booking_turn_uses_policy_directly_and_commits() -> None:
+def test_policy_booking_turn_uses_policy_directly_and_commits() -> None:
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
@@ -98,23 +84,23 @@ def test_hybrid_booking_turn_uses_policy_directly_and_commits() -> None:
     call = AudioCallSession.from_repo(
         ROOT,
         "harborlight",
-        "call_hybrid_direct",
+        "call_policy_direct",
         now=datetime(2026, 11, 6, 8, 0, tzinfo=ZoneInfo("America/Los_Angeles")),
     )
     call.note_caller_utterance("My name is Sam Rivera.")
     call.note_caller_utterance("My address is 12 Alder Street, San Francisco, 94107.")
     call.note_caller_utterance("My phone is 555-123-4567.")
     call.get_availability(service_id="drain_cleaning", zip="94107")
-    agent = BookingAgent("", [], call, hybrid=True)
+    agent = BookingAgent("", [], call)
 
-    readback = agent._hybrid_booking_turn("The first slot works.")
+    readback = agent._policy_booking_turn("The first slot works.")
 
     assert readback is not None
     assert "Should I book that?" in readback
     assert call.pending is not None
 
     call.note_caller_utterance("Yes, book it.")
-    booked = agent._hybrid_booking_turn("Yes, book it.")
+    booked = agent._policy_booking_turn("Yes, book it.")
 
     assert booked is not None
     assert "Booked." in booked

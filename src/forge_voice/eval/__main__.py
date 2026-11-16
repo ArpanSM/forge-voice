@@ -12,12 +12,10 @@ from forge_voice.eval.runner import RunConfig, run_eval
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=["hybrid", "local"], default="hybrid")
     parser.add_argument("--mode", choices=["text", "audio", "all"], default="text")
     parser.add_argument("--split", choices=sorted(VALID_SPLITS), default="release")
     parser.add_argument("--pipeline", choices=["fixed", "baseline"], default="fixed")
     parser.add_argument("--repeat-critical", action="store_true")
-    parser.add_argument("--provider-check", choices=["auto", "off"], default="auto")
     parser.add_argument("--compare-fixed", action="store_true")
     parser.add_argument("--transport", choices=["session", "livekit"], default="session")
     parser.add_argument("--report-dir", default="reports")
@@ -33,12 +31,11 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parents[3]
     config = RunConfig(
         root=root,
-        profile=args.profile,
+        profile="local",
         mode=args.mode,
         split=args.split,
         pipeline=args.pipeline,
         repeat_critical=args.repeat_critical,
-        provider_check=args.provider_check,
         compare_fixed=args.compare_fixed,
         report_dir=Path(args.report_dir),
         run_id=args.run_id,

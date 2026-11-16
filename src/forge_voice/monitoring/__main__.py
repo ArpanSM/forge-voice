@@ -25,16 +25,8 @@ def main(argv: list[str] | None = None) -> None:
         type=int,
         default=int(os.environ.get("FORGE_VOICE_WEB_PORT", "8000")),
     )
-    parser.add_argument(
-        "--profile",
-        choices=("local", "hybrid"),
-        default=(
-            os.environ.get("FORGE_VOICE_PROFILE", "local")
-            if os.environ.get("FORGE_VOICE_PROFILE", "local") in {"local", "hybrid"}
-            else "local"
-        ),
-    )
     parser.add_argument("--no-seed", action="store_true")
+    parser.add_argument("--seed-mode", choices=("showcase", "eval"), default="showcase")
     args = parser.parse_args(argv)
     if args.host not in LOOPBACK:
         raise SystemExit("forge-voice is local-only; bind to 127.0.0.1, localhost or ::1")
@@ -46,8 +38,9 @@ def main(argv: list[str] | None = None) -> None:
     service = MonitoringService(
         data_dir=args.data_dir,
         root=args.root,
-        profile=args.profile,
+        profile="local",
         seed=not args.no_seed,
+        seed_mode=args.seed_mode,
     )
     app = create_app_from_env(args.root, monitoring=service)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")

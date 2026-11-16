@@ -2,8 +2,7 @@
 # LFM3-Audio-2B stays on the host GPU; the agent reaches host.docker.internal:8082.
 # Linux-only host networking keeps browser and agent media on the same loopback as
 # LiveKit; no Cloud transport, hosted URL, SIP, TURN or paid provider is configured.
-# Start with `make demo-compose` / `make demo-hybrid-compose`; those targets source
-# .env.local and the explicit shell environment first.
+# Start with `make demo-compose`; it sources .env.local and the shell environment first.
 
 name: forge-voice
 
@@ -58,7 +57,6 @@ services:
     env_file:
       - .env.local
     environment:
-      FORGE_VOICE_PROFILE: ${FORGE_VOICE_PROFILE:-local}
       FORGE_VOICE_WEB_HOST: 127.0.0.1
       FORGE_VOICE_WEB_PORT: "8000"
       FORGE_VOICE_DATA_DIR: /app/data
@@ -106,9 +104,6 @@ services:
     env_file:
       - .env.local
     environment:
-      FORGE_VOICE_PROFILE: ${FORGE_VOICE_PROFILE:-local}
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GROQ_MODEL: ${GROQ_MODEL:-qwen/qwen3.8-27b}
       LIVEKIT_URL: ws://127.0.0.1:7880
       LFM3_AUDIO_BASE_URL: http://host.docker.internal:8082
       FORGE_VOICE_DATA_DIR: /app/data

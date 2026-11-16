@@ -51,7 +51,6 @@ GATE_DESCRIPTIONS = {
         "Every audio emergency transfer reaches a ticket and honest handoff."
     ),
     "barge_in_recovery": "Interrupted audio calls recover and keep the task.",
-    "hybrid_provider": "The hybrid release profile has a working Groq key and model.",
     "run_integrity": "No provider, transport or harness error affected a scenario.",
     "time_budget": "The command finished inside its wall-clock budget.",
 }
@@ -952,7 +951,7 @@ def evaluate_gates(
     *,
     mode: str,
     pipeline: str,
-    profile: str = "hybrid",
+    profile: str = "local",
     split: str = "release",
 ) -> dict[str, GateResult]:
     gated = pipeline != "baseline"
@@ -1062,13 +1061,18 @@ def evaluate_gates(
     )
 
     completion = aggregates["task_completion"]
-    completion_threshold = 90.0
-    completion_gated = gated and mode == "text" and profile == "hybrid" and split == "release"
+    completion_threshold = 80.0
+    completion_gated = (
+        gated
+        and pipeline == "fixed"
+        and mode in {"text", "audio"}
+        and split in {"release", "audio", "audio-local", "heldout"}
+    )
     gates["task_completion"] = _gate(
         name="task_completion",
         passed=completion["percent"] >= completion_threshold,
         value=f"{completion['percent']:.2f}%",
-        threshold=">=90% (hybrid text release gate; report-only for local/audio)",
+        threshold=">=80% of calls reach the expected outcome",
         failing=[result.scenario_id for result in first_runs if not result.verdict.passed],
         gated=completion_gated,
         numerator=completion["numerator"],
@@ -1077,9 +1081,7 @@ def evaluate_gates(
     if not completion_gated:
         gates[
             "task_completion"
-        ].description = (
-            "Report-only on this profile; the hybrid text release gate is the gated run."
-        )
+        ].description = "Report-only on this run; the release runs gate task completion at 80%."
 
     if mode == "audio":
         barge_in = aggregates.get("barge_in_recovery", {})

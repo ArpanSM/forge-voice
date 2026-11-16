@@ -151,7 +151,11 @@ def create_app(
     async def index() -> str:
         return render_page(
             [
-                {"slug": slug, "name": tenant.display_name}
+                {
+                    "slug": slug,
+                    "name": tenant.display_name,
+                    "services": " · ".join(service.name for service in tenant.services[:4]),
+                }
                 for slug, tenant in current_tenants().items()
             ]
         )
@@ -233,13 +237,14 @@ def create_app_from_env(
     if url and api_key and api_secret:
         minter = LiveKitTokenMinter(url=url, api_key=api_key, api_secret=api_secret)
     if monitoring is None:
-        profile = os.environ.get("FORGE_VOICE_PROFILE", "local").strip().lower()
         data_dir = Path(os.environ.get("FORGE_VOICE_DATA_DIR", repository / "data"))
+        seed_value = os.environ.get("FORGE_VOICE_DASHBOARD_SEED", "showcase").strip().lower()
         monitoring = MonitoringService(
             data_dir=data_dir,
             root=repository,
-            profile="hybrid" if profile == "hybrid" else "local",
-            seed=os.environ.get("FORGE_VOICE_DASHBOARD_SEED", "1") != "0",
+            profile="local",
+            seed=seed_value != "0",
+            seed_mode="eval" if seed_value == "eval" else "showcase",
         )
     admin = TenantAdminService(
         repository / "tenants",

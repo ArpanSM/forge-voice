@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "forge-voice"
-version = "0.1.0"
-description = "Local-first voice booking agent delivery kit for two synthetic home-services tenants"
+version = "0.2.0"
+description = "Local-first AI receptionist demo for home-services companies, powered by one local 2B model"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
@@ -28,6 +28,9 @@ demo = [
   "livekit-plugins-openai>=1.8,<2",
   "livekit-plugins-silero>=1.8,<2",
 ]
+
+[project.urls]
+Repository = "https://github.com/ArpanSM/forge-voice"
 
 [project.scripts]
 forge-voice-audio = "forge_voice.audio.fixtures:main"

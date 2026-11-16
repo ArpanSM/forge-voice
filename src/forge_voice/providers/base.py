@@ -1,4 +1,4 @@
-"""Provider-neutral chat seam for LFM3 and Groq.
+"""Provider-neutral chat seam for the local LFM3 model.
 
 Transport is injected so unit tests never open a socket. The provider owns request shaping and
 response parsing; a concrete HTTP transport owns the network.
@@ -65,7 +65,7 @@ class ProviderResponse(StrictModel):
 
 
 class ProviderSettings(StrictModel):
-    provider: Literal["fake", "lfm3", "groq", "orcarouter"]
+    provider: Literal["fake", "lfm3"]
     model: str = Field(min_length=1)
     base_url: str | None = None
     timeout_seconds: float = Field(default=3.0, gt=0.0)

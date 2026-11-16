@@ -1,0 +1,33 @@
+{
+  "title": "An emergency call at Summit Heating & Air",
+  "turns": [
+    [
+      "agent",
+      "Thanks for calling Summit Heating and Air. This is Maya, the virtual assistant. This call is recorded for quality. How can I help?"
+    ],
+    [
+      "caller",
+      "Our AC is out and it is ninety-eight degrees upstairs. We have a newborn baby."
+    ],
+    [
+      "agent",
+      "This may be an emergency. Please call 911 if anyone is in immediate danger. I am opening an emergency ticket now. Can I get your name, service address, ZIP and callback number?"
+    ],
+    [
+      "caller",
+      "Priya Shah, 88 Meridian Way, San Jose, 95125. Four zero eight, five five five, zero one zero one."
+    ],
+    [
+      "agent",
+      "I have your details. The on-call technician has the ticket and will call you back within thirty minutes. If anything gets worse, call 911."
+    ],
+    [
+      "caller",
+      "Okay, thank you."
+    ],
+    [
+      "agent",
+      "Stay on the line if you can. We will call you back shortly."
+    ]
+  ]
+}
